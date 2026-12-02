@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>NRCC — Daily production</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+/* ---------- base (theme colours are set by applyTheme) ---------- */
+:root{
+  --bg:#f0f4f8;--surface:#fff;--surface2:#f8fafc;--border:#e2e8f0;--text:#0f172a;--dim:#475569;--faint:#94a3b8;
+  --header:#fff;--accent:#0d9488;--accent2:#2563eb;--green:#16a34a;--amber:#d97706;--red:#dc2626;--grad1:#fff;--grad2:#f8fafc;
+  --c1:#0d9488;--c2:#2563eb;--c3:#7c3aed;--c4:#d97706;--c5:#db2777;
+  --r-lg:20px;--r-md:14px;--r-sm:9px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:'Schibsted Grotesk',system-ui,sans-serif;font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;transition:background .35s,color .35s}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.hidden{display:none!important}
+
+/* ---------- top bar ---------- */
+.bar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--header) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.bar-in{max-width:1280px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.mark{display:flex;align-items:center;gap:11px;margin-right:auto}
+.mark-logo{width:34px;height:34px;border-radius:10px;background:var(--text);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:13px;letter-spacing:-.02em}
+.mark-t{font-weight:700;font-size:16px;letter-spacing:-.01em;line-height:1.1}
+.mark-s{font-size:12.5px;color:var(--dim)}
+.daynav{display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:4px}
+.daynav button{background:none;border:0;width:32px;height:32px;border-radius:8px;cursor:pointer;color:var(--dim);font-size:17px}
+.daynav button:hover:not(:disabled){background:var(--surface2);color:var(--text)}
+.daynav button:disabled{opacity:.3;cursor:default}
+.daynav input{border:0;background:none;font-weight:600;padding:4px 6px;width:150px;color:var(--text)}
+.fresh{font-size:12.5px;color:var(--dim);line-height:1.3;text-align:right}
+.fresh b{font-weight:600;color:var(--text)}
+.fresh .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--green)}
+.fresh.late .dot{background:var(--amber)}
+.ghost{background:none;border:1px solid var(--border);border-radius:10px;padding:7px 12px;cursor:pointer;color:var(--dim);font-size:13px}
+.ghost:hover{color:var(--text);border-color:var(--dim)}
+
+/* ---------- page ---------- */
+.page{max-width:1280px;margin:0 auto;padding:30px 24px 90px}
+.sect{margin-top:44px}
+.sect-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+.sect-h h2{font-size:19px;font-weight:700;letter-spacing:-.015em}
+.sect-h p{color:var(--dim);font-size:13.5px}
+
+/* ---------- briefing ---------- */
+.brief{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:28px;align-items:start}
+.brief-date{color:var(--dim);font-weight:600;font-size:14px;margin-bottom:10px}
+.brief h1{font-size:clamp(25px,3vw,38px);line-height:1.16;font-weight:650;letter-spacing:-.025em;max-width:30ch}
+.brief h1 .q{color:var(--dim);font-weight:500}
+.brief-mtd{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
+.brief-mtd div{font-size:13px;color:var(--dim)}
+.brief-mtd b{display:block;font-size:22px;color:var(--text);font-weight:700;letter-spacing:-.02em}
+
+/* attention list */
+.attn{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px 18px 8px}
+.attn h2{font-size:15px;font-weight:700;margin-bottom:10px;display:flex;justify-content:space-between;align-items:baseline}
+.attn h2 span{font-weight:500;color:var(--faint);font-size:12.5px}
+.ai{display:grid;grid-template-columns:26px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--border)}
+.ai:first-of-type{border-top:0}
+.ai-ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:13px;font-weight:800}
+.ai.critical .ai-ic{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+.ai.warning .ai-ic{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
+.ai.info .ai-ic{background:color-mix(in srgb,var(--accent2) 15%,transparent);color:var(--accent2)}
+.ai.good .ai-ic{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
+.ai-t{font-weight:600;font-size:14px;line-height:1.3}
+.ai-d{font-size:12.5px;color:var(--dim);margin-top:2px}
+
+/* ---------- process flow (the signature element) ---------- */
+.flow{background:linear-gradient(180deg,var(--grad1),var(--grad2));border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden}
+.flow-row{display:grid;grid-template-columns:150px repeat(4,minmax(0,1fr));align-items:stretch}
+.flow-row+.flow-row{border-top:1px solid var(--border)}
+.flow-line{padding:22px 20px;display:flex;flex-direction:column;justify-content:center;gap:4px;border-right:1px solid var(--border)}
+.flow-line .sw{width:28px;height:6px;border-radius:3px}
+.flow-line b{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.flow-line span{font-size:12.5px;color:var(--dim)}
+.stage{position:relative;padding:20px 22px 18px}
+.stage+.stage::before{content:"";position:absolute;left:-7px;top:50%;width:13px;height:13px;border-top:1.5px solid var(--faint);border-right:1.5px solid var(--faint);transform:translateY(-50%) rotate(45deg);background:transparent}
+.stage-n{font-size:12.5px;color:var(--dim);font-weight:500}
+.stage-v{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin-top:4px}
+.stage-v small{font-size:14px;font-weight:600;color:var(--dim);margin-left:3px;letter-spacing:0}
+.stage-v.zero{color:var(--faint)}
+.stage-x{font-size:12.5px;color:var(--dim);margin-top:3px;min-height:18px}
+.up{color:var(--green)}.down{color:var(--red)}
+.hrs{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:12px;height:8px}
+.hrs i{border-radius:2px;background:var(--border)}
+.hrs i.on{background:var(--lc)}
+.hrs-l{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint);margin-top:5px}
+
+/* ---------- month scoreboard + stocks ---------- */
+.two{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:28px}
+table.sb{width:100%;border-collapse:collapse;font-size:14px}
+.sb th{font-size:12.5px;font-weight:500;color:var(--dim);text-align:right;padding:0 0 10px 12px;border-bottom:1px solid var(--border)}
+.sb th:first-child,.sb td:first-child{text-align:left;padding-left:0}
+.sb td{padding:11px 0 11px 12px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+.sb td:first-child{white-space:normal;font-weight:600}
+.sb td .u{color:var(--faint);font-weight:500;font-size:12px;margin-left:3px}
+.sb .chg{font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px 22px}
+.stk{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:12px 0;border-top:1px solid var(--border);align-items:center}
+.stk:first-of-type{border-top:0;padding-top:2px}
+.stk-n{font-weight:600;font-size:14px}
+.stk-v{font-size:19px;font-weight:700;letter-spacing:-.02em;text-align:right}
+.stk-v small{font-size:12px;color:var(--faint);font-weight:500;margin-left:2px}
+.stk-d{font-size:12.5px;color:var(--dim)}
+.stk svg{display:block;justify-self:end}
+
+/* ---------- charts ---------- */
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.chart{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px 20px 14px}
+.chart h3{font-size:15px;font-weight:700}
+.chart .sub{font-size:12.5px;color:var(--dim);margin-top:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:var(--dim)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.cv{position:relative;height:240px;margin-top:10px}
+
+/* ---------- running-hours grid ---------- */
+.grid-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px 20px;overflow-x:auto}
+.rg{display:grid;gap:3px;min-width:720px}
+.rg .lab{font-size:13px;font-weight:600;white-space:nowrap;padding-right:12px;align-self:center}
+.rg .dh{font-size:11px;color:var(--faint);text-align:center}
+.rg .dh.sel{color:var(--text);font-weight:700}
+.rg .c{height:26px;border-radius:5px;cursor:pointer;border:0;background:color-mix(in srgb,var(--accent) calc(var(--p)*1%),var(--surface2))}
+.rg .c.none{background:repeating-linear-gradient(135deg,var(--surface2) 0 4px,var(--border) 4px 5px);cursor:default}
+.rg .c.sel{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--dim)}
+.rg-key{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);margin-top:12px}
+.rg-key .ramp{display:flex;gap:2px}.rg-key .ramp i{width:18px;height:10px;border-radius:2px}
+
+/* ---------- table ---------- */
+.tbl-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:auto;max-height:560px}
+table.dt{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;font-variant-numeric:tabular-nums}
+.dt th{position:sticky;top:0;background:var(--surface);font-size:12px;font-weight:600;color:var(--dim);text-align:right;padding:12px 12px 10px;border-bottom:1px solid var(--border);white-space:nowrap;vertical-align:bottom}
+.dt th:first-child,.dt td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
+.dt td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
+.dt tr{cursor:pointer}
+.dt tbody tr:hover td{background:var(--surface2)}
+.dt tr.sel td{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.dt .muted{color:var(--faint)}
+
+/* ---------- tooltip ---------- */
+#tip{position:fixed;z-index:400;pointer-events:none;background:var(--text);color:var(--bg);font-size:12.5px;padding:7px 10px;border-radius:8px;opacity:0;transition:opacity .12s;max-width:240px;line-height:1.35}
+
+/* ---------- login ---------- */
+.login{min-height:100vh;display:grid;place-items:center;padding:24px}
+.login-box{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:34px 30px}
+.login-box h1{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:18px 0 4px}
+.login-box p{color:var(--dim);font-size:14px;margin-bottom:22px}
+.login-box label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
+.login-box input{width:100%;padding:11px 13px;border:1px solid var(--border);border-radius:11px;background:var(--surface2)}
+.login-box input:focus{border-color:var(--accent);outline:none}
+.btn{width:100%;margin-top:22px;padding:12px;border:0;border-radius:12px;background:var(--text);color:var(--bg);font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.5}
+.err{margin-top:14px;color:var(--red);font-size:13.5px;min-height:18px}
+.state{padding:80px 20px;text-align:center;color:var(--dim)}
+
+/* ---------- theme drawer (from the power plant dashboard) ---------- */
+.theme-handle{position:fixed;right:0;top:42%;z-index:300;background:var(--surface);border:1px solid var(--border);border-right:none;border-radius:10px 0 0 10px;padding:14px 8px;cursor:pointer;writing-mode:vertical-rl;font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--accent);box-shadow:-4px 0 14px rgba(0,0,0,.12)}
+.theme-handle:hover{padding-right:12px}
+.theme-drawer{position:fixed;right:-290px;top:0;height:100%;width:290px;z-index:301;background:var(--surface);border-left:1px solid var(--border);box-shadow:-12px 0 40px rgba(0,0,0,.3);transition:right .3s cubic-bezier(.2,.8,.2,1);padding:26px 22px;overflow-y:auto}
+.theme-drawer.open{right:0}
+.td-title{font-weight:800;font-size:17px;margin-bottom:4px}
+.td-sub{font-size:12.5px;color:var(--faint);margin-bottom:20px}
+.tswatch{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:12px;cursor:pointer;margin-bottom:11px;width:100%;background:none;text-align:left}
+.tswatch:hover,.tswatch.on{border-color:var(--accent)}
+.tswatch.on{background:var(--surface2)}
+.tsw-dots{display:flex;gap:5px}.tsw-dot{width:16px;height:16px;border-radius:50%;border:1px solid rgba(128,128,128,.3)}
+.tsw-name{font-weight:700;font-size:14px}.tsw-desc{font-size:12px;color:var(--faint);margin-top:2px}
+.td-close{position:absolute;top:14px;right:16px;background:none;border:none;color:var(--dim);font-size:22px;cursor:pointer}
+
+/* ---------- responsive / print ---------- */
+@media (max-width:1020px){
+  .brief,.two{grid-template-columns:1fr}
+  .flow-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .flow-line{grid-column:1/-1;border-right:0;border-bottom:1px solid var(--border);flex-direction:row;align-items:center;gap:12px;padding:14px 20px}
+  .stage+.stage::before{display:none}
+  .stage:nth-child(n+4){border-top:1px solid var(--border)}
+  .charts{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .bar-in{padding:10px 14px;gap:10px}.page{padding:20px 14px 70px}
+  .fresh{display:none}.stage-v{font-size:25px}
+  .daynav input{width:132px}
+}
+@media print{.theme-handle,.theme-drawer,.bar .ghost,.daynav button{display:none!important}.bar{position:static}}
+</style>
+</head>
+<body>
+
+<div id="tip" role="tooltip"></div>
+
+<!-- theme drawer -->
+<button class="theme-handle" id="themeHandle" aria-controls="themeDrawer">● THEME</button>
+<aside class="theme-drawer" id="themeDrawer" aria-label="Appearance">
+  <button class="td-close" id="tdClose" aria-label="Close">×</button>
+  <div class="td-title">Appearance</div>
+  <div class="td-sub">Choose a theme</div>
+  <div id="swatches"></div>
+</aside>
+
+<!-- login -->
+<main id="loginView" class="login hidden">
+  <form class="login-box" id="loginForm" autocomplete="on">
+    <div class="mark"><div class="mark-logo">NR</div><div><div class="mark-t">NRCC</div><div class="mark-s">Northern Region Cement Company</div></div></div>
+    <h1>Daily production</h1>
+    <p>Sign in to see the plant's daily production report.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button class="btn" id="loginBtn" type="submit">Sign in</button>
+    <div class="err" id="loginErr" role="alert"></div>
+  </form>
+</main>
+
+<!-- app -->
+<div id="appView" class="hidden">
+  <header class="bar">
+    <div class="bar-in">
+      <div class="mark"><div class="mark-logo">NR</div><div><div class="mark-t">Daily production</div><div class="mark-s">NRCC Turaif</div></div></div>
+      <div class="fresh" id="fresh"></div>
+      <div class="daynav" role="group" aria-label="Report day">
+        <button id="prevDay" aria-label="Previous day">‹</button>
+        <input type="date" id="dayPick" aria-label="Report day">
+        <button id="nextDay" aria-label="Next day">›</button>
+      </div>
+      <button class="ghost" id="signOut">Sign out</button>
+    </div>
+  </header>
+  <main class="page" id="page"><div class="state">Loading production data…</div></main>
+</div>
+
+<script>
+/* =====================================================================
+   SETTINGS — change the dashboard here
+   ===================================================================== */
+const SUPABASE_URL = 'https://tlxljdgkimbcilvhoeji.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_ZlFm2ADrcnUO0BKDq6qCiA_L0L-Wn8v';   // public key — data is protected by login + viewer list
+
+/* Metrics. Each is built from field_ids in Supabase production.field_map.
+   type: 'sum'   → adds the fields (missing = 0); month value = sum of days
+         'last'  → closing value (stocks, YTD); month value = value on the selected day
+         'ratio' → num / den × scale; month value = month num / month den
+         'expr'  → fn(get) for the day; month value = sum of days                         */
+const METRICS = {
+  rm1:        {label:'Raw meal, line 1', unit:'t', type:'sum', f:['rm1_rawmeal_opc_t','rm1_rawmeal_src_t','rm1_rawmeal_csa_t','rm1_rawmeal_owc_t']},
+  rm1_h:      {label:'Raw mill 1 running', unit:'h', type:'sum', f:['rm1_run_opc_h','rm1_run_src_h','rm1_run_owc_h']},
+  rm2:        {label:'White raw meal', unit:'t', type:'sum', f:['rm2_rawmeal_white_t']},
+  rm2_h:      {label:'Raw mill 2 running', unit:'h', type:'sum', f:['rm2_run_white_h','rm2_run_grey_h']},
+  k1:         {label:'Grey clinker (kiln 1)', unit:'t', type:'sum', f:['kiln1_clinker_opc_t','kiln1_clinker_src_t','kiln1_clinker_csa_t','kiln1_clinker_owc_t']},
+  k1_h:       {label:'Kiln 1 running', unit:'h', type:'sum', f:['kiln1_run_opc_h','kiln1_run_src_h','kiln1_run_owc_h']},
+  k1_tph:     {label:'Kiln 1 output rate', unit:'t/h', type:'ratio', num:'k1', den:'k1_h', scale:1, dp:1},
+  k1_heat_q:  {label:'Kiln 1 heat input', unit:'Gcal', type:'expr', fn:g=>{const h=g('kiln1_hfo_t'); return h==null?null:h*(g('cv_hfo_kcal_kg')||9650)/1000;}},
+  k1_heat:    {label:'Kiln 1 heat consumption', unit:'kcal/kg', type:'ratio', num:'k1_heat_q', den:'k1', scale:1000, dp:0, lowerIsBetter:true},
+  k2:         {label:'White clinker (kiln 2)', unit:'t', type:'sum', f:['kiln2_clinker_wcem1_t','kiln2_clinker_wcem2_t']},
+  k2_rej:     {label:'Rejected white clinker', unit:'t', type:'sum', f:['kiln2_clinker_rejected_t'], lowerIsBetter:true},
+  k2_h:       {label:'Kiln 2 running', unit:'h', type:'sum', f:['kiln2_run_white_h','kiln2_run_qlime_h']},
+  k2_heat_q:  {label:'Kiln 2 heat input', unit:'Gcal', type:'expr', fn:g=>{const h=g('kiln2_hfo_t'); return h==null?null:h*9650/1000;}},
+  k2_all:     {label:'Kiln 2 total incl. rejected', unit:'t', type:'sum', f:['kiln2_clinker_wcem1_t','kiln2_clinker_wcem2_t','kiln2_clinker_rejected_t']},
+  k2_heat:    {label:'Kiln 2 heat consumption', unit:'kcal/kg', type:'ratio', num:'k2_heat_q', den:'k2_all', scale:1000, dp:0, lowerIsBetter:true},
+  cem_grey:   {label:'Grey cement', unit:'t', type:'sum', f:['cm1_cement_opc_t','cm2_cement_opc_t','cm1_cement_src_t','cm2_cement_src_t','cm1_cement_owc_t','cm2_cement_owc_t','cm1_cement_fine_t','cm2_cement_fine_t','cm2_cement_pozz_t']},
+  cem_grey_h: {label:'Mill hours on grey', unit:'h', type:'sum', f:['cm1_run_opc_h','cm1_run_src_h','cm1_run_owc_h','cm2_run_opc_h','cm2_run_src_h','cm2_run_owc_h','cm2_run_fine_h','cm2_run_pozz_h']},
+  cem_white:  {label:'White cement', unit:'t', type:'sum', f:['cm1_cement_wcem1_t','cm2_cement_wcem1_t','cm1_cement_wcem2_t','cm1_cement_wcem2_325n_t']},
+  cem_white_h:{label:'Mill hours on white', unit:'h', type:'sum', f:['cm1_run_wcem1_h','cm1_run_wcem2_h','cm1_run_wcem2_325_h','cm2_run_wcem1_h','cm2_run_wcem2_h']},
+  cm1_h:      {label:'Cement mill 1 running', unit:'h', type:'sum', f:['cm1_run_opc_h','cm1_run_src_h','cm1_run_wcem1_h','cm1_run_wcem2_h','cm1_run_owc_h','cm1_run_wcem2_325_h']},
+  cm2_h:      {label:'Cement mill 2 running', unit:'h', type:'sum', f:['cm2_run_opc_h','cm2_run_src_h','cm2_run_wcem1_h','cm2_run_wcem2_h','cm2_run_owc_h','cm2_run_fine_h','cm2_run_pozz_h']},
+  disp_opc:   {label:'OPC clinker dispatched', unit:'t', type:'sum', f:['opc_clinker_export_t']},
+  disp_src:   {label:'SRC clinker dispatched', unit:'t', type:'sum', f:['src_clinker_export_t']},
+  disp_grey:  {label:'Grey clinker dispatched', unit:'t', type:'sum', f:['opc_clinker_export_t','src_clinker_export_t']},
+  disp_white: {label:'White clinker dispatched', unit:'t', type:'sum', f:['white_clinker_export_t']},
+  disp:       {label:'Clinker dispatched', unit:'t', type:'sum', f:['opc_clinker_export_t','src_clinker_export_t','white_clinker_export_t']},
+  hfo:        {label:'HFO burnt (both kilns)', unit:'t', type:'sum', f:['kiln1_hfo_t','kiln2_hfo_t'], lowerIsBetter:true},
+  diesel:     {label:'Diesel (both kilns)', unit:'L', type:'sum', f:['kiln1_diesel_l','kiln2_diesel_l'], lowerIsBetter:true},
+  // closing stocks (as calculated in the report)
+  s_opc:      {label:'OPC clinker', unit:'t', type:'last', f:['stock_opc_clinker_l1_t']},
+  s_src:      {label:'SRC clinker', unit:'t', type:'last', f:['stock_src_clinker_t']},
+  s_w1:       {label:'White clinker CEM I', unit:'t', type:'last', f:['stock_wclk_wcem1_t']},
+  s_w2:       {label:'White clinker CEM II', unit:'t', type:'last', f:['stock_wclk_wcem2_t']},
+  s_rej:      {label:'Rejected white clinker', unit:'t', type:'last', f:['stock_clinker_rejected_t']},
+  s_rm:       {label:'Raw meal, line 1', unit:'t', type:'last', f:['stock_rawmeal_opc_t']},
+  s_rmw:      {label:'White raw meal', unit:'t', type:'last', f:['stock_rawmeal_white_t']},
+  // year to date (as calculated in the report)
+  y_k1:       {label:'YTD grey clinker', unit:'t', type:'last', f:['ytd_kiln1_clinker_opc_t','ytd_kiln1_clinker_src_t','ytd_kiln1_clinker_csa_t','ytd_kiln1_clinker_owc_t']},
+  y_k2:       {label:'YTD white clinker', unit:'t', type:'last', f:['ytd_kiln2_clinker_wcem1_t','ytd_kiln2_clinker_wcem2_t']},
+  y_cg:       {label:'YTD grey cement', unit:'t', type:'last', f:['ytd_cm1_cement_opc_t','ytd_cm2_cement_opc_t','ytd_cm1_cement_src_t','ytd_cm2_cement_src_t','ytd_cm1_cement_owc_t','ytd_cm2_cement_owc_t','ytd_cm1_cement_fine_t','ytd_cm2_cement_fine_t','ytd_cm2_pozzolana_t']},
+  y_cw:       {label:'YTD white cement', unit:'t', type:'last', f:['ytd_cm1_cement_wcem1_t','ytd_cm2_cement_wcem1_t','ytd_cm1_cement_wcem2_t','ytd_cm1_cement_wcem2_325n_t']},
+  y_disp:     {label:'YTD clinker dispatched', unit:'t', type:'last', f:['ytd_opc_clinker_export_t','ytd_src_clinker_export_t','ytd_white_clinker_export_t']},
+  y_hfo:      {label:'YTD HFO', unit:'t', type:'last', f:['ytd_kiln1_hfo_t','ytd_kiln2_hfo_t']},
+};
+
+/* Process flow: one row per line, four stages each. */
+const FLOW = [
+  {line:'Line 1', note:'Grey clinker', color:'--c1', stages:[
+    {name:'Raw mill 1', v:'rm1', h:'rm1_h', what:'raw meal'},
+    {name:'Kiln 1', v:'k1', h:'k1_h', what:'clinker', extra:d=>rateText(d,'k1_tph','k1_heat')},
+    {name:'Cement mills, grey', v:'cem_grey', h:'cem_grey_h', what:'cement', millHours:true},
+    {name:'Clinker dispatch', v:'disp_grey', what:'clinker'}]},
+  {line:'Line 2', note:'White clinker', color:'--c2', stages:[
+    {name:'Raw mill 2', v:'rm2', h:'rm2_h', what:'white raw meal'},
+    {name:'Kiln 2', v:'k2', h:'k2_h', what:'white clinker', extra:d=>{const r=M.day('k2_rej',d); return r>0?`plus ${fmt(r)} t rejected`:rateText(d,null,'k2_heat');}},
+    {name:'Cement mills, white', v:'cem_white', h:'cem_white_h', what:'cement', millHours:true},
+    {name:'Clinker dispatch', v:'disp_white', what:'white clinker'}]},
+];
+
+/* Month scoreboard rows (in this order). ytd = metric id for the year-to-date column. */
+const SCOREBOARD = [
+  {m:'k1', ytd:'y_k1'}, {m:'k2', ytd:'y_k2'}, {m:'cem_grey', ytd:'y_cg'}, {m:'cem_white', ytd:'y_cw'},
+  {m:'disp', ytd:'y_disp'}, {m:'k1_heat'}, {m:'k1_tph'}, {m:'hfo', ytd:'y_hfo'},
+];
+
+/* Stocks panel */
+const STOCKS = ['s_opc','s_w1','s_w2','s_src','s_rej','s_rm','s_rmw'];
+
+/* Charts — series take the line colours: grey products = colour 1, white = colour 2 */
+const CHARTS = [
+  {title:'Clinker produced per day', sub:'Tonnes, both kilns', type:'bar', stacked:false, series:[{m:'k1',label:'Kiln 1 grey',c:0},{m:'k2',label:'Kiln 2 white',c:1}]},
+  {title:'Cement produced per day', sub:'Tonnes, all mills', type:'bar', stacked:true, series:[{m:'cem_grey',label:'Grey',c:0},{m:'cem_white',label:'White',c:1}]},
+  {title:'Kiln 1 heat consumption', sub:'kcal per kg clinker, with month average', type:'line', series:[{m:'k1_heat',label:'Kiln 1',c:0}], avgLine:true},
+  {title:'Clinker dispatched per day', sub:'Tonnes', type:'bar', stacked:true, series:[{m:'disp_opc',label:'OPC',c:0},{m:'disp_white',label:'White',c:1},{m:'disp_src',label:'SRC',c:2}]},
+];
+
+/* Running-hours grid rows */
+const HOURS_GRID = [
+  {label:'Raw mill 1', m:'rm1_h'}, {label:'Kiln 1', m:'k1_h'}, {label:'Raw mill 2', m:'rm2_h'},
+  {label:'Kiln 2', m:'k2_h'}, {label:'Cement mill 1', m:'cm1_h'}, {label:'Cement mill 2', m:'cm2_h'},
+];
+
+/* Daily table columns */
+const TABLE = ['k1','k1_h','k1_tph','k1_heat','k2','k2_h','k2_rej','cem_grey','cem_white','disp','hfo'];
+
+/* "Needs attention" rules. Each returns null or {level:'critical'|'warning'|'info'|'good', title, detail}. */
+const RULES = [
+  d=>{ const h=M.day('k1_h',d); if(h==null) return null;
+       if(h<=0) return {level:'critical', title:'Kiln 1 did not run', detail:'0 running hours on this day.'};
+       if(h<23.5) return {level:'warning', title:`Kiln 1 stopped for ${fmtH(24-h)} h`, detail:`Ran ${fmtH(h)} h of 24.`}; return null; },
+  d=>{ const h=M.day('k2_h',d); if(h==null) return null;
+       if(h<=0){ const lr=lastRun('k2_h',d); return {level:'info', title:'Kiln 2 not running', detail: lr?`Last ran on ${dayShort(lr)}. Ran ${M.daysRunning('k2_h',d)} days this month.`:'Has not run this month.'}; }
+       if(h<23.5) return {level:'warning', title:`Kiln 2 stopped for ${fmtH(24-h)} h`, detail:`Ran ${fmtH(h)} h of 24.`}; return null; },
+  d=>{ const v=M.day('k1_heat',d), a=M.mtd('k1_heat',d); if(v==null||!a) return null; const p=(v-a)/a*100;
+       if(p>3) return {level:'warning', title:`Kiln 1 heat consumption ${fmt(v)} kcal/kg`, detail:`${fmt(p,1)}% above the month average of ${fmt(a)}.`};
+       if(p<-3) return {level:'good', title:`Kiln 1 heat consumption ${fmt(v)} kcal/kg`, detail:`${fmt(-p,1)}% better than the month average of ${fmt(a)}.`}; return null; },
+  d=>{ const v=M.day('k1_tph',d), a=M.mtd('k1_tph',d); if(v==null||!a) return null; const p=(v-a)/a*100;
+       if(p<-5) return {level:'warning', title:`Kiln 1 output rate ${fmt(v,1)} t/h`, detail:`${fmt(-p,1)}% below the month average of ${fmt(a,1)} t/h.`}; return null; },
+  d=>{ const r=M.day('k2_rej',d), t=M.day('k2_all',d); if(!(r>0)) return null;
+       return {level:'warning', title:`${fmt(r)} t white clinker rejected`, detail: t?`${fmt(r/t*100,1)}% of kiln 2 output on this day.`:''}; },
+  d=>{ const a=G(d,'kiln1_hfo_t'), k=G(d,'kiln1_hfo_kiln_t'), p=G(d,'kiln1_hfo_pc_t'); if(a==null||k==null||p==null) return null;
+       const diff=a-(k+p); if(Math.abs(diff)<0.5) return null;
+       return {level:'info', title:'Kiln 1 HFO figures disagree', detail:`Daily HFO ${fmt(a,1)} t, but kiln + precalciner = ${fmt(k+p,1)} t (${diff>0?'+':''}${fmt(diff,1)} t). Ask production to confirm.`}; },
+];
+
+/* =====================================================================
+   THEMES — taken from the power plant dashboard (series = which of its colours the two lines use)
+   ===================================================================== */
+const THEMES = {
+  midnight:{name:'Midnight',desc:'Dark teal, premium',dots:['#0a0e14','#36d399','#60a5fa'],
+    v:{bg:'#0a0e14',surface:'#10151f',surface2:'#0d121b',border:'#1d2734',text:'#e8eef6',dim:'#8a99ad',faint:'#5b6878',header:'#0b0f17',accent:'#36d399',accent2:'#60a5fa',green:'#34d399',amber:'#fbbf24',red:'#f87171',grad1:'#10151f',grad2:'#0d121b'},
+    chart:['#36d399','#60a5fa','#a78bfa','#fbbf24','#f472b6'],grid:'#161d29',tick:'#5b6878',series:['#36d399','#60a5fa','#fbbf24']},
+  obsidian:{name:'Obsidian Gold',desc:'Black and gold',dots:['#0c0c0e','#d4af37','#c9a227'],
+    v:{bg:'#0c0c0e',surface:'#16161a',surface2:'#101013',border:'#2a2a30',text:'#f5f3ec',dim:'#a8a499',faint:'#6b6960',header:'#0e0e10',accent:'#d4af37',accent2:'#c9a227',green:'#7bc96f',amber:'#e0b341',red:'#e88b8b',grad1:'#17171b',grad2:'#101013'},
+    chart:['#d4af37','#c9a227','#9c8540','#7a8a99','#e8d9a0'],grid:'#222228',tick:'#6b6960',series:['#d4af37','#7a8a99','#e8d9a0']},
+  royal:{name:'Royal Indigo',desc:'Indigo and lilac',dots:['#14122b','#a78bfa','#f0abfc'],
+    v:{bg:'#14122b',surface:'#1e1b3a',surface2:'#181530',border:'#2e2a52',text:'#ece9ff',dim:'#a39fc9',faint:'#6f6b9a',header:'#161430',accent:'#a78bfa',accent2:'#f0abfc',green:'#5eead4',amber:'#fbbf24',red:'#fb7185',grad1:'#211d40',grad2:'#181530'},
+    chart:['#a78bfa','#f0abfc','#818cf8','#fbbf24','#5eead4'],grid:'#262248',tick:'#6f6b9a',series:['#a78bfa','#5eead4','#fbbf24']},
+  platinum:{name:'Platinum',desc:'Light, corporate',dots:['#ffffff','#0d9488','#2563eb'],
+    v:{bg:'#f0f4f8',surface:'#ffffff',surface2:'#f8fafc',border:'#e2e8f0',text:'#0f172a',dim:'#475569',faint:'#94a3b8',header:'#ffffff',accent:'#0d9488',accent2:'#2563eb',green:'#16a34a',amber:'#d97706',red:'#dc2626',grad1:'#ffffff',grad2:'#f8fafc'},
+    chart:['#0d9488','#2563eb','#7c3aed','#d97706','#db2777'],grid:'#eef2f6',tick:'#94a3b8',series:['#0d9488','#2563eb','#d97706']},
+};
+let T = THEMES.platinum, themeKey = 'platinum';
+function storeGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function storeSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function applyTheme(key){
+  if(!THEMES[key]) key='platinum';
+  themeKey=key; T=THEMES[key];
+  const r=document.documentElement.style;
+  for(const k in T.v) r.setProperty('--'+k,T.v[k]);
+  // series colours = the theme's own colours, picked so line 1 and line 2 are clearly different (checked for colour-blind readers)
+  (T.series||T.chart).forEach((c,i)=>r.setProperty('--c'+(i+1),c));
+  r.setProperty('color-scheme', key==='platinum'?'light':'dark');
+  document.querySelectorAll('.tswatch').forEach(s=>s.classList.toggle('on',s.dataset.k===key));
+  storeSet('prod_theme',key);
+  if(S.payload) renderCharts();
+}
+function buildSwatches(){
+  const c=document.getElementById('swatches');
+  c.innerHTML=Object.keys(THEMES).map(k=>{const t=THEMES[k];
+    return `<button class="tswatch ${k===themeKey?'on':''}" data-k="${k}"><div class="tsw-dots">${t.dots.map(d=>`<div class="tsw-dot" style="background:${d}"></div>`).join('')}</div><div><div class="tsw-name">${t.name}</div><div class="tsw-desc">${t.desc}</div></div></button>`;}).join('');
+  c.querySelectorAll('.tswatch').forEach(el=>el.onclick=()=>applyTheme(el.dataset.k));
+}
+
+/* =====================================================================
+   DATA + CALCULATION ENGINE
+   ===================================================================== */
+const $=s=>document.querySelector(s);
+const S={payload:null, byDate:{}, dates:[], prevDates:[], day:null, month:null};
+const G=(d,f)=>{const r=S.byDate[d]; return r && r[f]!=null ? r[f] : null;};
+
+const M={
+  day(id,d){ const m=METRICS[id]; if(!m) return null;
+    if(m.type==='sum'||m.type==='last'){ let any=false,s=0; m.f.forEach(f=>{const v=G(d,f); if(v!=null){any=true;s+=v;}});
+      if(!any && m.type==='sum' && S.byDate[d]) return 0;   // day was reported, item simply not produced
+      return any?s:null; }
+    if(m.type==='expr') return m.fn(f=>G(d,f));
+    if(m.type==='ratio'){ const n=M.day(m.num,d), q=M.day(m.den,d); return (n!=null&&q>0)?n/q*m.scale:null; }
+    return null; },
+  // month-to-date up to and including day d (within d's month)
+  mtd(id,d,datesOverride){ const m=METRICS[id]; const ds=(datesOverride||S.dates).filter(x=>x<=d);
+    if(!ds.length) return null;
+    if(m.type==='last') return M.day(id,ds[ds.length-1]);
+    if(m.type==='ratio'){ const n=M.mtd(m.num,d,datesOverride), q=M.mtd(m.den,d,datesOverride); return (n!=null&&q>0)?n/q*m.scale:null; }
+    let any=false,s=0; ds.forEach(x=>{const v=M.day(id,x); if(v!=null){any=true;s+=v;}}); return any?s:null; },
+  // same period of the previous month (days 1..dayOfMonth)
+  prevSame(id,d){ if(!S.prevDates.length) return null; const dom=+d.slice(8,10);
+    const ds=S.prevDates.filter(x=>+x.slice(8,10)<=dom); if(!ds.length) return null; return M.mtd(id,ds[ds.length-1],ds); },
+  avgDay(id,d){ const m=METRICS[id]; if(m.type==='ratio') return M.mtd(id,d);
+    const ds=S.dates.filter(x=>x<=d); const v=M.mtd(id,d); return v==null?null:v/ds.length; },
+  daysRunning(id,d){ return S.dates.filter(x=>x<=d && (M.day(id,x)||0)>0).length; },
+};
+
+/* =====================================================================
+   FORMATTING
+   ===================================================================== */
+function fmt(v,dp=0){ if(v==null||!isFinite(v)) return '–'; return v.toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp}); }
+function dpOf(id){ const m=METRICS[id]; if(m.dp!=null) return m.dp; return m.unit==='h'?1:0; }
+function fmtM(id,v){ return fmt(v,dpOf(id)); }
+function fmtH(v){ return v==null?'–':fmt(v, Math.abs(v-Math.round(v))<0.05?0:1); }
+function lastRun(id,d){ const b=S.dates.filter(x=>x<d && (M.day(id,x)||0)>0); return b.length?b[b.length-1]:null; }
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function dayLong(d){ const x=new Date(d+'T00:00:00'); return x.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }
+function dayShort(d){ const x=new Date(d+'T00:00:00'); return x.toLocaleDateString('en-GB',{day:'numeric',month:'short'}); }
+function pct(a,b){ return (a==null||b==null||!b)?null:(a-b)/Math.abs(b)*100; }
+function chgHtml(p,lowerIsBetter){ if(p==null) return '<span class="muted">–</span>';
+  const good = lowerIsBetter ? p<0 : p>0; const cls = Math.abs(p)<0.5 ? '' : (good?'up':'down');
+  return `<span class="${cls}">${p>0?'+':''}${fmt(p,1)}%</span>`; }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function rateText(d,tphId,heatId){ const parts=[];
+  if(tphId){ const t=M.day(tphId,d); if(t!=null) parts.push(`${fmt(t,1)} t/h`); }
+  if(heatId){ const h=M.day(heatId,d); if(h!=null) parts.push(`${fmt(h)} kcal/kg`); }
+  return parts.join(', '); }
+
+/* =====================================================================
+   RENDER
+   ===================================================================== */
+function render(){
+  const d=S.day;
+  const k1=M.day('k1',d), k1h=M.day('k1_h',d), k2=M.day('k2',d), k2h=M.day('k2_h',d);
+  const disp=M.day('disp',d), cem=(M.day('cem_grey',d)||0)+(M.day('cem_white',d)||0);
+  const k1s = k1h>0 ? `Kiln 1 made ${fmt(k1)} t of clinker in ${fmtH(k1h)} h` : 'Kiln 1 did not run';
+  const k2s = k2h>0 ? `kiln 2 made ${fmt(k2)} t of white clinker` : 'kiln 2 was off';
+  const tail = `${cem>0?`${fmt(cem)} t of cement was ground`:'No cement was ground'} and ${fmt(disp||0)} t of clinker dispatched.`;
+
+  const attention = RULES.map(r=>{try{return r(d)}catch(e){return null}}).filter(Boolean);
+  const order={critical:0,warning:1,info:2,good:3}; attention.sort((a,b)=>order[a.level]-order[b.level]);
+  const icon={critical:'!',warning:'!',info:'i',good:'✓'};
+  const label={critical:'Critical',warning:'Warning',info:'Note',good:'Good'};
+
+  const mtdItems=[['k1','grey clinker'],['k2','white clinker'],['cem_grey','grey cement'],['disp','clinker dispatched']];
+
+  $('#page').innerHTML = `
+  <section class="brief" aria-label="Summary">
+    <div>
+      <div class="brief-date">${dayLong(d)}</div>
+      <h1>${k1s}, ${k2s}. <span class="q">${tail}</span></h1>
+      <div class="brief-mtd">${mtdItems.map(([id,l])=>`<div><b>${fmt(M.mtd(id,d))} t</b>${l} this month</div>`).join('')}</div>
+    </div>
+    <div class="attn" aria-label="Needs attention">
+      <h2>Needs attention <span>${attention.filter(a=>a.level!=='good').length||'Nothing'} flagged</span></h2>
+      ${attention.length ? attention.map(a=>`<div class="ai ${a.level}"><div class="ai-ic" aria-label="${label[a.level]}">${icon[a.level]}</div><div><div class="ai-t">${esc(a.title)}</div><div class="ai-d">${esc(a.detail||'')}</div></div></div>`).join('')
+        : `<div class="ai good"><div class="ai-ic" aria-label="Good">✓</div><div><div class="ai-t">Both lines normal</div><div class="ai-d">No stops, no rejected clinker, heat consumption within 3% of the month average.</div></div></div>`}
+    </div>
+  </section>
+
+  <section class="sect" aria-label="Plant flow">
+    <div class="sect-h"><h2>Plant on ${dayShort(d)}</h2><p>Each step compared with this month's daily average</p></div>
+    <div class="flow">${FLOW.map(row=>`
+      <div class="flow-row" style="--lc:var(${row.color})">
+        <div class="flow-line"><div class="sw" style="background:var(${row.color})"></div><b>${row.line}</b><span>${row.note}</span></div>
+        ${row.stages.map(st=>stageHtml(st,d)).join('')}
+      </div>`).join('')}
+    </div>
+  </section>
+
+  <section class="sect two">
+    <div>
+      <div class="sect-h"><h2>${MONTHS[+d.slice(5,7)-1]} to date</h2><p>Up to ${dayShort(d)}, ${S.dates.filter(x=>x<=d).length} days reported</p></div>
+      <table class="sb">
+        <thead><tr><th>Item</th><th>Month to date</th><th>Daily average</th><th>vs last month</th><th>Year to date</th></tr></thead>
+        <tbody>${SCOREBOARD.map(r=>{ const m=METRICS[r.m]; const v=M.mtd(r.m,d), av=M.avgDay(r.m,d), pv=M.prevSame(r.m,d);
+          const isRate=m.type==='ratio';
+          return `<tr><td>${m.label}</td>
+            <td>${isRate?'':fmtM(r.m,v)+'<span class="u">'+m.unit+'</span>'}</td>
+            <td>${fmtM(r.m,av)}<span class="u">${m.unit}${isRate?'':'/day'}</span></td>
+            <td class="chg">${chgHtml(pct(isRate?v:av, isRate?pv:(pv==null?null:pv/S.prevDates.filter(x=>+x.slice(8,10)<=+d.slice(8,10)).length)), m.lowerIsBetter)}</td>
+            <td>${r.ytd?fmtM(r.ytd,M.day(r.ytd,d))+'<span class="u">'+m.unit+'</span>':'<span class="muted">–</span>'}</td></tr>`; }).join('')}
+        </tbody>
+      </table>
+      ${S.prevDates.length?'':'<p class="stk-d" style="margin-top:10px">"vs last month" fills in once the previous month\'s report is in the database.</p>'}
+    </div>
+    <div class="panel" aria-label="Stocks">
+      <div class="sect-h" style="margin-bottom:6px"><h2>Closing stocks</h2><p>Change from previous day</p></div>
+      ${STOCKS.map(id=>stockHtml(id,d)).join('')}
+    </div>
+  </section>
+
+  <section class="sect" aria-label="Trends">
+    <div class="sect-h"><h2>${MONTHS[+d.slice(5,7)-1]} day by day</h2><p>Hover a bar for the value; click to open that day</p></div>
+    <div class="charts">${CHARTS.map((c,i)=>`
+      <figure class="chart"><h3>${c.title}</h3><div class="sub">${c.sub}</div>
+        ${c.series.length>1||c.avgLine?`<div class="legend">${c.series.map(s=>`<span><i style="background:var(--c${s.c+1})"></i>${s.label}</span>`).join('')}${c.avgLine?'<span><i style="background:var(--faint);height:2px;vertical-align:3px"></i>Month average</span>':''}</div>`:''}
+        <div class="cv"><canvas id="ch${i}" aria-label="${c.title}" role="img"></canvas></div></figure>`).join('')}
+    </div>
+  </section>
+
+  <section class="sect" aria-label="Running hours">
+    <div class="sect-h"><h2>Running hours</h2><p>Darker means closer to 24 hours. Click a day to open it.</p></div>
+    <div class="grid-wrap">${hoursGridHtml(d)}</div>
+  </section>
+
+  <section class="sect" aria-label="Daily table">
+    <div class="sect-h"><h2>Daily figures</h2><p><button class="ghost" id="csvBtn">Download CSV</button></p></div>
+    <div class="tbl-wrap">${tableHtml(d)}</div>
+  </section>`;
+
+  // wire up
+  document.querySelectorAll('[data-day]').forEach(el=>el.addEventListener('click',()=>setDay(el.dataset.day)));
+  $('#csvBtn').onclick=downloadCsv;
+  bindTips();
+  renderCharts();
+  updateBar();
+}
+
+function stageHtml(st,d){
+  const v=M.day(st.v,d), avg=M.avgDay(st.v,d), h=st.h?M.day(st.h,d):null;
+  const p=pct(v,avg);
+  let hours='';
+  if(st.h && !st.millHours){ const on=Math.round(Math.max(0,Math.min(24,h||0)));
+    hours=`<div class="hrs" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i class="${i<on?'on':''}"></i>`).join('')}</div><div class="hrs-l"><span>${fmtH(h||0)} h running</span><span>24 h</span></div>`; }
+  else if(st.millHours){ hours=`<div class="hrs-l" style="margin-top:12px"><span>${fmtH(h||0)} mill-hours</span><span></span></div>`; }
+  const extra = st.extra ? st.extra(d) : (p!=null && v>0 ? '' : '');
+  let off='Not running';
+  if(!(v>0)){ const lr=lastRun(st.v,d); off = lr ? `Off since ${dayShort(lr)}` : 'None this month'; }
+  const cmp = (v>0 && p!=null) ? `${chgHtml(p,METRICS[st.v].lowerIsBetter)} vs avg ${fmt(avg)} t` : (v>0?'':off);
+  return `<div class="stage"><div class="stage-n">${st.name}</div>
+    <div class="stage-v ${v>0?'':'zero'}">${fmt(v||0)}<small>t</small></div>
+    <div class="stage-x">${cmp}${extra&&v>0?`<br>${extra}`:''}</div>${hours}</div>`;
+}
+
+function stockHtml(id,d){
+  const v=M.day(id,d); const i=S.dates.indexOf(d); const pv=i>0?M.day(id,S.dates[i-1]):null;
+  const delta=(v!=null&&pv!=null)?v-pv:null;
+  const series=S.dates.filter(x=>x<=d).map(x=>M.day(id,x));
+  return `<div class="stk"><div class="stk-n">${METRICS[id].label}</div><div class="stk-v">${fmt(v)}<small>t</small></div>
+    <div class="stk-d">${delta==null?'–':(Math.abs(delta)<0.5?'No change':`${delta>0?'+':'−'}${fmt(Math.abs(delta))} t`)}</div>${spark(series)}</div>`;
+}
+
+function spark(vals){
+  const pts=vals.map((v,i)=>[i,v]).filter(p=>p[1]!=null); if(pts.length<2) return '<span></span>';
+  const W=96,H=22, xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const X=x=>2+(x-x0)/((x1-x0)||1)*(W-4), Y=y=>H-3-(y-y0)/((y1-y0)||1)*(H-6);
+  const path=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+  const last=pts[pts.length-1];
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${path}" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(last[0])}" cy="${Y(last[1])}" r="2.6" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.5"/></svg>`;
+}
+
+function hoursGridHtml(d){
+  const days=S.allDays; const cols=`grid-template-columns:120px repeat(${days.length},minmax(18px,1fr))`;
+  let h=`<div class="rg" style="${cols}"><div></div>${days.map(x=>`<div class="dh ${x===d?'sel':''}">${+x.slice(8,10)}</div>`).join('')}`;
+  HOURS_GRID.forEach(r=>{
+    h+=`<div class="lab">${r.label}</div>`+days.map(x=>{
+      const has=S.dates.includes(x); const v=has?(M.day(r.m,x)||0):null;
+      if(!has) return `<div class="c none" data-tip="${dayShort(x)}: no report"></div>`;
+      const p=Math.round(Math.max(0,Math.min(24,v))/24*100);
+      return `<button class="c ${x===d?'sel':''}" style="--p:${Math.max(6,p)}" data-day="${x}" data-tip="${r.label}, ${dayShort(x)}: ${fmt(v,1)} h" aria-label="${r.label} ${dayShort(x)} ${fmt(v,1)} hours"></button>`;}).join('');
+  });
+  h+='</div>';
+  h+=`<div class="rg-key"><span>0 h</span><span class="ramp">${[6,25,50,75,100].map(p=>`<i style="background:color-mix(in srgb,var(--accent) ${p}%,var(--surface2))"></i>`).join('')}</span><span>24 h</span><span style="margin-left:14px;display:inline-flex;align-items:center;gap:6px"><i style="width:18px;height:10px;border-radius:2px;background:repeating-linear-gradient(135deg,var(--surface2) 0 4px,var(--border) 4px 5px)"></i>No report</span></div>`;
+  return h;
+}
+
+function tableHtml(d){
+  const ds=[...S.dates].reverse();
+  return `<table class="dt"><thead><tr><th>Day</th>${TABLE.map(id=>`<th>${METRICS[id].label}<br><span class="muted">${METRICS[id].unit}</span></th>`).join('')}</tr></thead>
+  <tbody>${ds.map(x=>`<tr class="${x===d?'sel':''}" data-day="${x}"><td>${dayShort(x)}</td>${TABLE.map(id=>{const v=M.day(id,x); return `<td class="${v?'':'muted'}">${fmtM(id,v)}</td>`;}).join('')}</tr>`).join('')}
+  <tr><td><b>Month</b></td>${TABLE.map(id=>`<td><b>${fmtM(id,M.mtd(id,d<S.dates[S.dates.length-1]?S.dates[S.dates.length-1]:d))}</b></td>`).join('')}</tr></tbody></table>`;
+}
+
+function downloadCsv(){
+  const head=['date',...TABLE.map(id=>`${METRICS[id].label} (${METRICS[id].unit})`)];
+  const lines=[head.join(',')].concat(S.dates.map(x=>[x,...TABLE.map(id=>{const v=M.day(id,x); return v==null?'':(+v.toFixed(3));})].join(',')));
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'}); const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=`nrcc-production-${S.month}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+/* ---------- charts ---------- */
+const charts=[];
+function renderCharts(){
+  charts.forEach(c=>c.destroy()); charts.length=0;
+  if(!window.Chart) return;
+  const css=getComputedStyle(document.documentElement);
+  const col=i=>css.getPropertyValue('--c'+(i+1)).trim();
+  const ds=S.dates, d=S.day;
+  Chart.defaults.font.family="'Schibsted Grotesk',system-ui,sans-serif"; Chart.defaults.font.size=12;
+  CHARTS.forEach((c,i)=>{
+    const el=document.getElementById('ch'+i); if(!el) return;
+    const datasets=c.series.map(s=>{
+      const data=ds.map(x=>{const v=M.day(s.m,x); return v==null?null:+v.toFixed(dpOf(s.m)||0);});
+      const base={label:s.label,data,borderColor:col(s.c),backgroundColor:ds.map(x=>x===d?col(s.c):col(s.c)+(x<=d?'':'88'))};
+      if(c.type==='line') return {...base,backgroundColor:col(s.c),borderWidth:2,pointRadius:ds.map(x=>x===d?4.5:0),pointHoverRadius:5,pointBackgroundColor:col(s.c),pointBorderColor:T.v.surface,pointBorderWidth:2,tension:0,spanGaps:true};
+      if(c.stacked) return {...base,borderColor:T.v.surface,borderWidth:{top:2,bottom:0,left:0,right:0},borderRadius:4,borderSkipped:false,maxBarThickness:22,categoryPercentage:.78,barPercentage:.9};
+      return {...base,borderWidth:0,borderRadius:4,borderSkipped:false,maxBarThickness:22,categoryPercentage:.78,barPercentage:.9};
+    });
+    if(c.avgLine){ const a=M.mtd(c.series[0].m,ds[ds.length-1]); datasets.push({label:'Month average',data:ds.map(()=>a==null?null:+a.toFixed(0)),borderColor:T.v.faint,borderWidth:1.2,pointRadius:0,pointHoverRadius:0,fill:false,type:'line'}); }
+    charts.push(new Chart(el,{type:c.type,data:{labels:ds.map(x=>+x.slice(8,10)),datasets},
+      options:{responsive:true,maintainAspectRatio:false,animation:{duration:350},interaction:{mode:'index',intersect:false},
+        onClick:(e,els)=>{ if(els.length) setDay(ds[els[0].index]); },
+        plugins:{legend:{display:false},tooltip:{backgroundColor:T.v.text,titleColor:T.v.bg,bodyColor:T.v.bg,padding:10,cornerRadius:8,displayColors:true,boxWidth:8,boxHeight:8,usePointStyle:true,
+          callbacks:{title:items=>dayShort(ds[items[0].dataIndex]),label:it=>` ${it.dataset.label}: ${fmt(it.parsed.y,dpOf(c.series[Math.min(it.datasetIndex,c.series.length-1)].m))}`}}},
+        scales:{x:{stacked:!!c.stacked,grid:{display:false},border:{color:T.grid},ticks:{color:T.tick,maxRotation:0,autoSkipPadding:6}},
+                y:{stacked:!!c.stacked,beginAtZero:c.type!=='line',grid:{color:T.grid},border:{display:false},ticks:{color:T.tick,callback:v=>fmt(v)},
+                   ...(c.type==='line'?yPad(datasets[0].data):{})}}}}));
+  });
+}
+
+// keep small day-to-day changes in proportion: axis spans at least ±4% around the data
+function yPad(arr){ const v=arr.filter(x=>x!=null); if(!v.length) return {}; const lo=Math.min(...v), hi=Math.max(...v), mid=(lo+hi)/2;
+  const half=Math.max((hi-lo)/2*1.3, mid*0.04); return {suggestedMin:Math.floor(mid-half), suggestedMax:Math.ceil(mid+half)}; }
+
+/* ---------- tooltips for grid ---------- */
+function bindTips(){
+  const tip=$('#tip');
+  document.querySelectorAll('[data-tip]').forEach(el=>{
+    const show=e=>{tip.textContent=el.dataset.tip; tip.style.opacity=1; const r=el.getBoundingClientRect();
+      tip.style.left=Math.min(window.innerWidth-250,Math.max(8,r.left+r.width/2-60))+'px'; tip.style.top=(r.top-40)+'px';};
+    el.addEventListener('mouseenter',show); el.addEventListener('focus',show);
+    el.addEventListener('mouseleave',()=>tip.style.opacity=0); el.addEventListener('blur',()=>tip.style.opacity=0);
+  });
+}
+
+/* ---------- top bar ---------- */
+function updateBar(){
+  const p=S.payload, pick=$('#dayPick');
+  pick.min=S.allDays[0]; pick.max=p.latest; pick.value=S.day;
+  const i=S.dates.indexOf(S.day);
+  $('#prevDay').disabled = i<=0 && !prevMonthExists();
+  $('#nextDay').disabled = S.day>=p.latest;
+  const latest=new Date(p.latest+'T00:00:00'), today=new Date(); today.setHours(0,0,0,0);
+  const late=(today-latest)/864e5>1.5;
+  const imp=p.last_import&&p.last_import.at?new Date(p.last_import.at):null;
+  $('#fresh').className='fresh'+(late?' late':'');
+  $('#fresh').innerHTML=`<span class="dot"></span>Report up to <b>${dayShort(p.latest)}</b><br>${imp?'Loaded '+imp.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}`;
+}
+function prevMonthExists(){ const m=S.month; return (S.payload.months||[]).some(x=>x<m); }
+
+/* ---------- navigation ---------- */
+async function setDay(d){
+  if(!d) return;
+  if(d.slice(0,7)!==S.month){ await load(d.slice(0,7)+'-01', d); return; }
+  // snap to nearest reported day in this month
+  if(!S.dates.includes(d)){ const before=S.dates.filter(x=>x<=d); d=before.length?before[before.length-1]:S.dates[0]; }
+  S.day=d; render();
+}
+function step(n){
+  const i=S.dates.indexOf(S.day), j=i+n;
+  if(j>=0 && j<S.dates.length) return setDay(S.dates[j]);
+  if(n<0){ const m=new Date(S.month+'-01T00:00:00'); m.setDate(0); return setDay(m.toISOString().slice(0,10)); }
+  if(n>0){ const m=new Date(S.month+'-01T00:00:00'); m.setMonth(m.getMonth()+1); const t=m.toISOString().slice(0,10); if(t<=S.payload.latest) return setDay(t); }
+}
+
+/* =====================================================================
+   LOAD + AUTH
+   ===================================================================== */
+let sb=null;
+function ingest(p, wantDay){
+  S.payload=p; S.month=p.month; S.byDate={};
+  (p.rows||[]).forEach(([d,f,v])=>{(S.byDate[d]=S.byDate[d]||{})[f]=+v;});
+  const all=Object.keys(S.byDate).sort();
+  S.dates=all.filter(x=>x.slice(0,7)===p.month);
+  S.prevDates=all.filter(x=>x.slice(0,7)<p.month);
+  const y=+p.month.slice(0,4), m=+p.month.slice(5,7), n=new Date(y,m,0).getDate();
+  S.allDays=Array.from({length:n},(_,i)=>`${p.month}-${String(i+1).padStart(2,'0')}`);
+  if(!S.dates.length){ $('#page').innerHTML=`<div class="state">No report for ${MONTHS[m-1]} ${y} yet. Use the arrows to go back.</div>`; S.day=wantDay||p.latest; updateBar(); return; }
+  let d=wantDay&&S.dates.includes(wantDay)?wantDay:null;
+  if(!d){ const before=wantDay?S.dates.filter(x=>x<=wantDay):[]; d=before.length?before[before.length-1]:S.dates[S.dates.length-1]; }
+  S.day=d; render();
+}
+async function load(month, wantDay){
+  $('#page').style.opacity=S.payload?.4:1;
+  try{
+    let p;
+    if(window.__PROD_DEMO__) p=window.__PROD_DEMO__;
+    else{ const {data,error}=await sb.rpc('prod_dash',{p_month:month||null}); if(error) throw error; p=data; }
+    ingest(p,wantDay);
+  }catch(e){
+    if(String(e.message||e).includes('not_authorized')){ $('#page').innerHTML=`<div class="state">This login is not on the viewer list for the production dashboard.<br>Ask the administrator to add your email, then sign in again.</div>`; }
+    else $('#page').innerHTML=`<div class="state">The data could not be loaded (${esc(e.message||e)}). Check the connection and reload the page.</div>`;
+  }finally{ $('#page').style.opacity=1; }
+}
+function showLogin(msg){ $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); $('#loginErr').textContent=msg||''; }
+function showApp(){ $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden'); }
+
+async function start(){
+  themeKey=storeGet('prod_theme')||'platinum'; buildSwatches(); applyTheme(themeKey);
+  $('#themeHandle').onclick=()=>$('#themeDrawer').classList.add('open');
+  $('#tdClose').onclick=()=>$('#themeDrawer').classList.remove('open');
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') $('#themeDrawer').classList.remove('open');
+    if(!$('#appView').classList.contains('hidden') && document.activeElement.tagName!=='INPUT'){ if(e.key==='ArrowLeft') step(-1); if(e.key==='ArrowRight') step(1);} });
+  $('#prevDay').onclick=()=>step(-1); $('#nextDay').onclick=()=>step(1);
+  $('#dayPick').onchange=e=>setDay(e.target.value);
+
+  if(window.__PROD_DEMO__){ showApp(); $('#signOut').classList.add('hidden'); return load(null); }
+
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  $('#loginForm').onsubmit=async e=>{ e.preventDefault(); const b=$('#loginBtn'); b.disabled=true; $('#loginErr').textContent='';
+    const {error}=await sb.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#password').value});
+    b.disabled=false; if(error){ $('#loginErr').textContent= error.message==='Invalid login credentials'?'Email or password is wrong.':error.message; return; }
+    $('#password').value=''; showApp(); load(null); };
+  $('#signOut').onclick=async()=>{ await sb.auth.signOut(); S.payload=null; showLogin(); };
+  const {data:{session}}=await sb.auth.getSession();
+  if(session){ showApp(); load(null); } else showLogin();
+}
+start();
+</script>
+</body>
+</html>
