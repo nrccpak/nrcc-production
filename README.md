@@ -1,6 +1,9 @@
-# NRCC daily production dashboard
+# NRCC production dashboard
 
 Login-protected dashboard for the plant's daily production report.
 
-- Data is not stored in this repository. It is loaded after sign-in from a private database, and only approved accounts can read it.
-- Settings (cards, charts, attention rules) are in the `SETTINGS` block at the top of `index.html`.
+- `settings.js` — cards, breakdowns, cement recipes, equipment, tabs and themes. Most changes happen here.
+- `app.js` — calculations, tabs, detail panel, charts, login.
+- `index.html` — layout and styles.
+
+No production data is stored in this repository. It loads after sign-in from a private database, and only approved accounts can read it.
