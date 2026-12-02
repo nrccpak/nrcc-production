@@ -118,17 +118,35 @@ const DRILL = {
   k2:['kiln2_clinker_wcem1_t','kiln2_clinker_wcem2_t','k2_rej','k2_h','k2_rm'],
 };
 
-/* Cement recipe per product: clinker / gypsum / HG limestone / pozzolana / other */
+/* Cement recipe blocks, exactly as the report has them: one block per mill and product.
+   m = the mill named in the block header ('Not named' = the report does not say which mill).
+   out = that mill's production of the product. */
 const RECIPES = [
-  {p:'OPC', out:'c_opc', clk:['recipe_cm1_opc_clinker_t','recipe_cm2_opc_clinker_t'], gyp:['recipe_cm1_opc_gypsum_t','recipe_cm2_opc_gypsum_t'], ls:['recipe_cm1_opc_hg_limestone_t','recipe_cm2_opc_hg_limestone_t'], pz:['recipe_cm2_opc_pozzolana_t']},
-  {p:'SRC', out:'c_src', clk:['recipe_cm1_src_clinker_t','recipe_cm2_src_clinker_t'], gyp:['recipe_cm1_src_gypsum_t','recipe_cm2_src_gypsum_t'], ls:['recipe_cm1_src_hg_limestone_t','recipe_cm2_src_hg_limestone_t']},
-  {p:'White CEM I', out:'c_w1', clk:['recipe_cm1_wcem1_clinker_t'], gyp:['recipe_cm1_wcem1_gypsum_t'], ls:['recipe_cm1_wcem1_hg_limestone_t']},
-  {p:'White CEM II', out:'c_w2', clk:['recipe_cm1_wcem2_clinker_t'], gyp:['recipe_cm1_wcem2_gypsum_t'], ls:['recipe_cm1_wcem2_hg_limestone_t']},
-  {p:'White CEM II 32.5N', out:'c_w325', clk:['recipe_cm1_wcem2_325n_clinker_t'], gyp:['recipe_cm1_wcem2_325n_gypsum_t'], ls:['recipe_cm1_wcem2_325n_hg_limestone_t']},
-  {p:'Oil well cement', out:'c_owc', clk:['recipe_cm2_owc_clinker_t'], gyp:['recipe_cm2_owc_gypsum_t'], ls:['recipe_cm2_owc_hg_limestone_t']},
-  {p:'Fine cement', out:'c_fine', clk:['recipe_cmx_fine_clinker_t'], gyp:['recipe_cmx_fine_gypsum_t'], ls:['recipe_cmx_fine_hg_limestone_t','recipe_cmx_fine_hg_limestone_2_t']},
-  {p:'Pozzolana', out:'c_pozz', clk:[], gyp:[], ls:[], pz:['recipe_cmx_pozz_pozzolana_t'], oth:['recipe_cmx_pozz_other_t','recipe_cmx_pozz_raw_sand_t']},
+  {p:'OPC', m:'CM-1', out:'cm1_cement_opc_t', clk:['recipe_cm1_opc_clinker_t'], gyp:['recipe_cm1_opc_gypsum_t'], ls:['recipe_cm1_opc_hg_limestone_t']},
+  {p:'OPC', m:'CM-2', out:'cm2_cement_opc_t', clk:['recipe_cm2_opc_clinker_t'], gyp:['recipe_cm2_opc_gypsum_t'], ls:['recipe_cm2_opc_hg_limestone_t'], pz:['recipe_cm2_opc_pozzolana_t']},
+  {p:'SRC', m:'CM-1', out:'cm1_cement_src_t', clk:['recipe_cm1_src_clinker_t'], gyp:['recipe_cm1_src_gypsum_t'], ls:['recipe_cm1_src_hg_limestone_t']},
+  {p:'SRC', m:'CM-2', out:'cm2_cement_src_t', clk:['recipe_cm2_src_clinker_t'], gyp:['recipe_cm2_src_gypsum_t'], ls:['recipe_cm2_src_hg_limestone_t']},
+  {p:'White CEM I', m:'CM-1', out:'cm1_cement_wcem1_t', clk:['recipe_cm1_wcem1_clinker_t'], gyp:['recipe_cm1_wcem1_gypsum_t'], ls:['recipe_cm1_wcem1_hg_limestone_t']},
+  {p:'White CEM II', m:'CM-1', out:'cm1_cement_wcem2_t', clk:['recipe_cm1_wcem2_clinker_t'], gyp:['recipe_cm1_wcem2_gypsum_t'], ls:['recipe_cm1_wcem2_hg_limestone_t']},
+  {p:'White CEM II 32.5N', m:'CM-1', out:'cm1_cement_wcem2_325n_t', clk:['recipe_cm1_wcem2_325n_clinker_t'], gyp:['recipe_cm1_wcem2_325n_gypsum_t'], ls:['recipe_cm1_wcem2_325n_hg_limestone_t']},
+  {p:'Oil well cement', m:'CM-2', out:'cm2_cement_owc_t', clk:['recipe_cm2_owc_clinker_t'], gyp:['recipe_cm2_owc_gypsum_t'], ls:['recipe_cm2_owc_hg_limestone_t']},
+  {p:'Fine cement', m:'Not named', out:'c_fine', clk:['recipe_cmx_fine_clinker_t'], gyp:['recipe_cmx_fine_gypsum_t'], ls:['recipe_cmx_fine_hg_limestone_t','recipe_cmx_fine_hg_limestone_2_t']},
+  {p:'Pozzolana', m:'Not named', out:'c_pozz', clk:[], gyp:[], ls:[], pz:['recipe_cmx_pozz_pozzolana_t'], oth:['recipe_cmx_pozz_other_t','recipe_cmx_pozz_raw_sand_t']},
 ];
+
+/* Mill materials per cement mill, built from RECIPES above (so a recipe change updates these too). */
+const MILLS = [
+  {k:'cm1', m:'CM-1', name:'Cement mill 1', out:'cm1_out'},
+  {k:'cm2', m:'CM-2', name:'Cement mill 2', out:'cm2_out'},
+  {k:'cmx', m:'Not named', name:'Mill not named', out:null},
+];
+const MILL_MATS = [['clk','Clinker ground'],['gyp','Gypsum'],['ls','HG limestone'],['pz','Pozzolana'],['oth','Other material']];
+MILL_MATS.forEach(([x,lab])=>{
+  const per=[];
+  MILLS.forEach(ml=>{const f=RECIPES.filter(r=>r.m===ml.m).flatMap(r=>r[x]||[]);
+    if(f.length){METRICS[`${ml.k}_${x}`]={label:`${ml.name} · ${lab.toLowerCase()}`,unit:'t',type:'sum',f};per.push(`${ml.k}_${x}`);}});
+  if(METRICS['mill_'+x])DRILL['mill_'+x]=per;
+});
 
 /* Equipment cards (like the DG fleet on the power plant dashboard) */
 const EQUIP = [

@@ -275,18 +275,33 @@ function vKilns(){
   return `<div class="g2">${kilnPanel(1)}${kilnPanel(2)}</div>`;
 }
 
+/* Clinker, gypsum, HG limestone… per cement mill (from the mill recipe blocks in the report) */
+function millTable(withCem){
+  const[a,b]=range();const v=id=>METRICS[id]?(agg(id,a,b)||0):0;
+  const cols=MILLS.filter(ml=>ml.k!=='cmx'||MILL_MATS.some(([x])=>v(`${ml.k}_${x}`)>0));
+  const rows=MILL_MATS.filter(([x])=>['clk','gyp','ls'].includes(x)||cols.some(ml=>v(`${ml.k}_${x}`)>0));
+  const mix=ml=>MILL_MATS.reduce((t,[x])=>t+v(`${ml.k}_${x}`),0);
+  const sum=x=>cols.reduce((t,ml)=>t+v(`${ml.k}_${x}`),0);const all=cols.reduce((t,ml)=>t+mix(ml),0);
+  const cell=(id,val,bold)=>METRICS[id]?`<td class="dcl" data-drill="${id}">${bold?'<b>':''}${fmt(val)}${bold?'</b>':''}</td>`:'<td class="dc">–</td>';
+  const head=`<tr><th>Tonnes</th>${cols.map(ml=>`<th>${ml.k==='cmx'?'Mill not named':ml.m}</th>`).join('')}<th>Total</th></tr>`;
+  const cem=withCem?`<tr><td><b>Cement produced</b></td>${cols.map(ml=>ml.out?cell(ml.out,v(ml.out),1):'<td class="dc">–</td>').join('')}${cell('cem',v('cem'),1)}</tr>`:'';
+  const mats=rows.map(([x,lab])=>`<tr><td>${lab}</td>${cols.map(ml=>cell(`${ml.k}_${x}`,v(`${ml.k}_${x}`))).join('')}${METRICS['mill_'+x]?cell('mill_'+x,sum(x),1):`<td><b>${fmt(sum(x))}</b></td>`}</tr>`).join('');
+  const pc=(n,d)=>d?fmt(n/d*100,1)+'%':'–';
+  const share=`<tr class="tot"><td>Clinker %</td>${cols.map(ml=>`<td>${pc(v(`${ml.k}_clk`),mix(ml))}</td>`).join('')}<td>${pc(sum('clk'),all)}</td></tr>`;
+  return `<div class="tw"><table class="mt"><thead>${head}</thead><tbody>${cem}${mats}${share}</tbody></table></div>`;
+}
 function vCement(){
   const[a,b]=range();const prods=['c_opc','c_src','c_w1','c_w2','c_w325','c_owc','c_fine','c_pozz'];const cls=['info','info','bl','bl','bl','c3','c3','mute'];
   const tot=agg('cem',a,b)||0;
   const recRows=RECIPES.map(r=>{const s=fs=>(fs||[]).reduce((t,f)=>t+(agg(f,a,b)||0),0);const clk=s(r.clk),gyp=s(r.gyp),ls=s(r.ls),pz=s(r.pz),oth=s(r.oth);const rt=clk+gyp+ls+pz+oth;const out=agg(r.out,a,b)||0;
-    if(!rt&&!out)return '';return `<tr class="click" data-drill="${r.out}"><td><b>${r.p}</b></td><td>${fmt(out)}</td><td>${fmt(clk)}</td><td>${fmt(gyp)}</td><td>${fmt(ls)}</td><td>${fmt(pz+oth)}</td><td><b>${rt?fmt(clk/rt*100,1)+'%':'–'}</b></td></tr>`;}).join('')||`<tr><td colspan="7" class="dc">No cement ground in this period</td></tr>`;
+    if(!rt&&!out)return '';return `<tr class="click" data-drill="${r.out}"><td><b>${r.p}</b></td><td>${r.m==='Not named'?'<span class="dc">not named</span>':r.m}</td><td>${fmt(out)}</td><td>${fmt(clk)}</td><td>${fmt(gyp)}</td><td>${fmt(ls)}</td><td>${fmt(pz+oth)}</td><td><b>${rt?fmt(clk/rt*100,1)+'%':'–'}</b></td></tr>`;}).join('')||`<tr><td colspan="8" class="dc">No cement ground in this period</td></tr>`;
   const cw=chartWindow();const series=prods.map((m,i)=>({m,label:def(m).label,c:i})).filter(s=>(agg(s.m,...cw)||0)>0).slice(0,5).map((s,i)=>({...s,c:i}));
   queueChart({el:'ch_cemp',type:'bar',stacked:true,series});
   return `<div class="ks k8 compact">${prods.map((m,i)=>{const v=agg(m,a,b)||0;return tile(m,{cls:cls[i],sub:`<span class="dc">${tot&&v?fmt(v/tot*100,1)+'% of cement':'not ground'}</span>`});}).join('')}</div>
   <div class="g12">
-    ${card('⚙️ Cement mills','',`<div class="fleet" style="grid-template-columns:1fr 1fr">${EQUIP.slice(4).map(equipCard).join('')}</div>
-      <div class="bal"><div><span>Clinker ground</span><b>${fmt(agg('mill_clk',a,b))} t</b></div><div><span>Gypsum</span><b>${fmt(agg('mill_gyp',a,b))} t</b></div><div><span>HG limestone</span><b>${fmt(agg('mill_ls',a,b))} t</b></div></div>`)}
-    ${card('🧪 Mill recipe by product',periodName(),`<div class="tw" style="max-height:236px"><table><thead><tr><th>Product</th><th>Cement t</th><th>Clinker</th><th>Gypsum</th><th>HG limestone</th><th>Pozz./other</th><th>Clinker %</th></tr></thead><tbody>${recRows}</tbody></table></div>`)}
+    ${card('⚙️ Cement mills',periodName(),`<div class="fleet" style="grid-template-columns:1fr 1fr">${EQUIP.slice(4).map(equipCard).join('')}</div>
+      <div style="margin-top:10px">${millTable(true)}</div>`)}
+    ${card('🧪 Mill recipe by product',periodName(),`<div class="tw" style="max-height:330px"><table><thead><tr><th>Product</th><th>Mill</th><th>Cement t</th><th>Clinker</th><th>Gypsum</th><th>HG limestone</th><th>Pozz./other</th><th>Clinker %</th></tr></thead><tbody>${recRows}</tbody></table></div>`)}
   </div>
   ${card('📊 Cement by product',legend(series.map(s=>[s.label,sc(s.c)])),chartBox('ch_cemp','sm'))}`;
 }
@@ -305,7 +320,7 @@ function vRaw(){
       ${card('🤍 Line 2 white raw mix',periodName(),segs(l2,t2)+`<div style="margin-top:10px">${mtab(l2,t2)}</div>`+balance('rm2','k2_rm','s_rmw'))}
     </div>
     <div class="g21">${card('📈 Line 1 raw materials per day',legend([['Limestone',sc(0)],['Clay',sc(1)],['Bauxite',sc(2)],['Iron oxide',sc(3)]]),chartBox('ch_raw1','sm'))}
-      ${card('🧾 Cement additives used',periodName(),`<div class="bal" style="grid-template-columns:1fr 1fr;margin-top:0"><div><span>Gypsum</span><b>${fmt(agg('mill_gyp',a,b))} t</b></div><div><span>HG limestone</span><b>${fmt(agg('mill_ls',a,b))} t</b></div><div><span>Pozzolana</span><b>${fmt(agg('mill_pz',a,b))} t</b></div><div><span>Clinker ground</span><b>${fmt(agg('mill_clk',a,b))} t</b></div></div>
+      ${card('🧾 Cement mill materials',periodName(),millTable(false)+`
         <div class="note">Crushed raw-material stock and receipts are not in the daily file (L1 / L-2). When production adds them, they will appear here.</div>`)}</div>`;
 }
 
@@ -373,11 +388,11 @@ function openDrill(id){
   const daysRows=repIn(ca,cb).reverse().slice(0,62).map(d=>`<tr class="click ${d>=a&&d<=b?'sel':''}" data-day="${d}"><td>${dLong(d)}</td><td><b>${fv(id,day(id,d))}</b> ${esc(m.unit)}</td></tr>`).join('');
   const src=(m.f||[]).map(f=>D.fields[f]?D.fields[f].label:f).join(' + ');
   const stackParts=parts&&isSum&&parts.length<=5&&parts.every(p=>{const d=def(p);return d&&d.type==='sum'&&d.unit===m.unit;});
-  const series=stackParts?parts.map((p,i)=>({m:p,label:def(p).label,c:i})):[{m:id,label:m.label,c:0}];
+  const used=stackParts?parts.filter(p=>(agg(p,ca,cb)||0)>0):[];const series=used.length>1?used.map((p,i)=>({m:p,label:def(p).label,c:i})):[{m:id,label:m.label,c:0}];
   $('#drBody').innerHTML=`<div class="dr-k">${esc(periodName())}</div><div class="dr-t">${esc(m.label)}</div>
     <div class="dr-big"><b>${fv(id,v)} <span style="font-size:16px;color:var(--dim)">${esc(m.unit)}</span></b><span>${pv==null?'no earlier data to compare':chg(pct(v,pv),m.lower)+' vs '+prevName()+' ('+fv(id,pv)+')'}</span></div>
     ${isSum&&n>1&&v!=null?`<div class="note">${fmt(v/n,dpOf(id))} ${esc(m.unit)} per day over ${n} reported days</div>`:''}
-    <div class="dr-sec">Day by day</div>${stackParts?legend(series.map(s=>[s.label,sc(s.c)])):''}${chartBox('ch_drill')}
+    <div class="dr-sec">Day by day</div>${series.length>1?legend(series.map(s=>[s.label,sc(s.c)])):''}${chartBox('ch_drill')}
     ${ptab}
     <div class="dr-sec">Daily values</div><div class="tw" style="max-height:280px"><table><thead><tr><th>Day</th><th>Value</th></tr></thead><tbody>${daysRows||'<tr><td colspan="2" class="dc">No days</td></tr>'}</tbody></table></div>
     ${src&&m.f&&m.f.length?`<div class="note">Made from: ${esc(src)}</div>`:''}`;

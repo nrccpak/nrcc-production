@@ -121,7 +121,7 @@ tbody td{padding:7px 10px;border-bottom:1px solid var(--border);color:var(--dim)
 tbody tr:last-child td{border-bottom:none}
 td b{color:var(--text);font-weight:600}
 .tot td{background:var(--surface2);font-weight:700;color:var(--text)}
-tr.click{cursor:pointer}tr.click:hover td{background:var(--surface2)}
+tr.click{cursor:pointer}td.dcl{cursor:pointer;transition:color .12s}td.dcl:hover{color:var(--accent)}td.dcl:hover b{color:var(--accent)}tr.click:hover td{background:var(--surface2)}
 tr.sel td{background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
 .up{color:var(--green)}.dn{color:var(--red)}.dc{color:var(--faint)}
 .sharebar{display:inline-block;width:44px;height:6px;background:var(--border);border-radius:4px;overflow:hidden;vertical-align:middle;margin-left:8px}
@@ -146,6 +146,7 @@ select.fx{font-family:'Spline Sans Mono',monospace;font-size:12px;padding:7px 10
 .dr-big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:14px 0 4px}
 .dr-big b{font-family:'Sora',sans-serif;font-weight:800;font-size:34px;letter-spacing:-.02em}
 .dr-big span{font-family:'Spline Sans Mono',monospace;font-size:12px;color:var(--dim)}
+.drawer tbody td:first-child{white-space:normal;min-width:150px}
 .dr-sec{font-family:'Sora',sans-serif;font-weight:700;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;margin:20px 0 9px;color:var(--dim)}
 
 /* ====== LOGIN / STATES ====== */
@@ -251,7 +252,7 @@ header{background:color-mix(in srgb,var(--header) 86%,transparent);backdrop-filt
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-label="Details"><button class="dr-x" id="drX" aria-label="Close">×</button><div id="drBody"></div></aside>
 
-<script src="settings.js?v=202612030231"></script>
-<script src="app.js?v=202612030231"></script>
+<script src="settings.js?v=202612030246"></script>
+<script src="app.js?v=202612030246"></script>
 </body>
 </html>
