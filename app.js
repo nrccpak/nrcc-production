@@ -64,7 +64,8 @@ function prevRange(){const[a,b]=range();
   if(P.mode==='month'){const pe=addDays(a,-1);const pm=pe.slice(0,8)+'01';const want=pm.slice(0,8)+b.slice(8,10);return[pm,want<pe?want:pe];}
   if(P.mode==='year'){const y=+a.slice(0,4)-1;return[`${y}-01-01`,`${y}${b.slice(4)}`];}
   const n=daysBetween(a,b)+1;return[addDays(a,-n),addDays(a,-1)];}
-function chartWindow(){const[a,b]=range();const n=daysBetween(a,b)+1;return n<14?[addDays(b,-29),b]:[a,b];}
+/* Charts show exactly the selected period; a single day gets up to 30 days of context. Never before the first day on file. */
+function chartWindow(){const[a,b]=range();let s=P.mode==='day'?addDays(b,-29):a;if(D.min&&s<D.min)s=D.min;if(s>b)s=b;return[s,b];}
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
 function dShort(d){return `${+d.slice(8,10)} ${MON[+d.slice(5,7)-1]}`;}
@@ -141,8 +142,8 @@ const sc=i=>T.series[i%T.series.length];
 let CH=[];const chartQ=[];
 function chartBox(id,cls){return `<div class="cbox ${cls||''}"><canvas id="${id}" role="img"></canvas></div>`;}
 function queueChart(s){chartQ.push(s);}
-function buckets(a,b){const n=daysBetween(a,b)+1;
-  if(n<=62)return datesIn(a,b).map(d=>({lab:String(+d.slice(8,10)),a:d,b:d,day:d}));
+function buckets(a,b){const n=daysBetween(a,b)+1;const cross=a.slice(0,7)!==b.slice(0,7);
+  if(n<=62)return datesIn(a,b).map((d,i)=>{const dd=+d.slice(8,10);const full=n<=10||(cross&&(i===0||dd===1));return{lab:full?`${dd} ${MON[+d.slice(5,7)-1]}`:String(dd),a:d,b:d,day:d};});
   const out=[];let s=a;while(s<=b){const me=monthEnd(s);const e=me<b?me:b;out.push({lab:MON[+s.slice(5,7)-1]+(a.slice(0,4)!==b.slice(0,4)?' '+s.slice(2,4):''),a:s,b:e});s=addDays(e,1);}return out;}
 function drawCharts(keep){
   if(!keep){CH.forEach(c=>c.destroy());CH=[];}
@@ -229,12 +230,12 @@ function headline(){
   return `<div class="brief"><div class="brief-t">${p1}, ${p2}. <span>${cem>0?`<b>${fmt(cem)} t</b> cement ground`:'No cement ground'}, <b>${fmt(disp||0)} t</b> clinker dispatched${one?'':` over ${n} days`}.</span></div><div class="alerts in">${chips}</div></div>`;
 }
 function insights(){
-  const[wa,wb]=P.mode==='day'||P.mode==='week'?chartWindow():range();const ds=repIn(wa,wb);if(ds.length<2)return '';
+  const[wa,wb]=chartWindow();const ds=repIn(wa,wb);if(ds.length<2)return '';
   const best=(id,lowest)=>{let bd=null,bv=null;ds.forEach(d=>{const v=day(id,d);if(v==null||v<=0)return;if(bv==null||(lowest?v<bv:v>bv)){bv=v;bd=d;}});return[bd,bv];};
   const[k1d,k1v]=best('k1'),[hd,hv]=best('k1_heat',true),[dd,dv]=best('disp'),[cd,cv]=best('cem');
   let streak=0;for(let i=ds.length-1;i>=0;i--){if((day('k1_h',ds[i])||0)>=23.5)streak++;else break;}
   const stops=ds.filter(d=>{const h=day('k1_h',d);return h!=null&&h<23.5;}).length;
-  const span=P.mode==='day'||P.mode==='week'?'last 30 days':periodName();
+  const span=P.mode==='day'?(wa===addDays(wb,-29)?'last 30 days':`since ${dShort(wa)}`):periodName();
   const box=(l,v,u,d,cls)=>`<div class="ins ${cls||''}" ${d?`data-day="${d}" role="button" tabindex="0"`:''}><div class="il">${l}</div><div class="iv">${v}<small>${u}</small></div><div class="id">${d?dLong(d):span}</div></div>`;
   return `<div class="insight">
     ${box('Best kiln 1 day',fmt(k1v),' t',k1d,'hi')}
