@@ -95,19 +95,27 @@ function spark(id){
 }
 function vsPrev(id){const[a,b]=range(),[pa,pb]=prevRange();const m=def(id);return `${chg(pct(agg(id,a,b),agg(id,pa,pb)),m&&m.lower)} <span class="dc">vs ${prevName()}</span>`;}
 function cmpTxt(id){const[a,b]=range(),[pa,pb]=prevRange();const m=def(id);const v=agg(id,a,b),pv=agg(id,pa,pb);
-  if(pv==null)return '<span class="dc">no earlier data</span>';
+  if(pv==null){
+    if(m&&m.type==='ratio'){const vals=repIn(a,b).map(d=>day(id,d)).filter(x=>x!=null);if(vals.length>1)return `<span class="dc">daily range ${fv(id,Math.min(...vals))} – ${fv(id,Math.max(...vals))}</span>`;}
+    if(m&&m.type==='last')return '<span class="dc">closing value</span>';
+    return '';}
   if(!v&&!pv)return `<span class="dc">idle, same as ${prevName()}</span>`;
   if(!pv&&v)return `<span class="up">▲ restarted</span> <span class="dc">vs ${prevName()}</span>`;
   return `${chg(pct(v,pv),m&&m.lower)} <span class="dc">vs ${P.mode==='day'?'prev day':prevName()}</span>`;}
-function perDay(id){const[a,b]=range();const n=repIn(a,b).length;const v=agg(id,a,b);return n>1&&v!=null?`<span class="dc">${fmt(v/n)} ${esc(def(id).unit)}/day ·</span> `:'';}
+function perDay(id){const[a,b]=range();const n=repIn(a,b).length;const v=agg(id,a,b);return n>1&&v!=null?`<span class="dc">${fmt(v/n)} ${esc(def(id).unit)}/day</span>`:'';}
+function joinSub(...parts){return parts.filter(Boolean).join(' <span class="dc">·</span> ');}
+const BADGE={ok:'✅',warn:'⚠️',crit:'🔴'};
+function cnt(v,dp,txt){return (v==null||!isFinite(v))?txt:`<span class="cnt" data-v="${v}" data-dp="${dp}">${txt}</span>`;}
 /* tile(id,{label,sub,cls,spark,drill,text,unit,bar}) */
 function tile(id,o={}){
   const[a,b]=range();const m=def(id)||{};const v=agg(id,a,b);
-  const sub=o.sub!==undefined?o.sub:(m.type==='sum'||m.type==='expr'?perDay(id)+cmpTxt(id):cmpTxt(id));
+  const sub=o.sub!==undefined?o.sub:(m.type==='sum'||m.type==='expr'?joinSub(perDay(id),cmpTxt(id)):cmpTxt(id));
   const bar=o.bar!=null?`<div class="kbar ${o.bar<80?'c':o.bar<95?'w':''}"><i style="width:${Math.max(0,Math.min(100,o.bar))}%"></i></div>`:'';
   const txt=o.text!=null?o.text:fv(id,v);
-  return `<button class="kc ${o.cls||'info'}" data-drill="${o.drill||id}" title="Open details"><div class="k-lbl">${esc(o.label||m.label)}</div><span class="k-more" aria-hidden="true">↗</span>
-    <div class="k-val ${(o.text!=null?parseFloat(String(txt).replace(/,/g,''))>0:v>0)?'':'zero'}">${txt}<span class="k-u">${esc(o.unit!=null?o.unit:m.unit||'')}</span></div>
+  const cv=o.text!=null?o.cv:v, cdp=o.text!=null?(o.cdp??1):dpOf(id);
+  const corner=o.badge&&BADGE[o.badge]?`<span class="kbadge" title="${o.badge}">${BADGE[o.badge]}</span>`:'<span class="k-more" aria-hidden="true">↗</span>';
+  return `<button class="kc ${o.cls||'info'}" data-drill="${o.drill||id}" title="Open details"><div class="k-lbl">${esc(o.label||m.label)}</div>${corner}
+    <div class="k-val ${(o.text!=null?parseFloat(String(txt).replace(/,/g,''))>0:v>0)?'':'zero'}">${cnt(cv,cdp,txt)}<span class="k-u">${esc(o.unit!=null?o.unit:m.unit||'')}</span></div>
     <div class="k-sub">${sub}</div>${bar}${o.spark?spark(id):''}</button>`;
 }
 function stockSub(id){const[a]=range();const v=agg(id,...range());const prev=D.min<a?agg(id,D.min,addDays(a,-1)):null;
@@ -119,11 +127,12 @@ function equipCard(e){
   const lr=st==='off'?lastRun(e.h,addDays(b,1)):null;const pill={run:'RUN',part:'PART DAY',off:'STOPPED'}[st];
   const x=e.extra?agg(e.extra[0],a,b):null;
   return `<button class="eq ${st}" data-drill="${e.out}" title="Open details"><div class="eq-h"><span class="eq-id">${e.id}</span><span class="pill ${st}">${pill}</span></div>
-    <div class="eq-m"><div class="eq-v">${fmt(out)}<small>t</small></div><div class="eq-hr">${fh(h)} h run${P.mode==='day'?'':' in period'}</div></div>
-    <div class="eq-s"><span class="eq-sl">AVAIL</span><span class="eq-sv ${av!=null&&av<95&&av>0?'w':''}">${av==null?'–':fmt(av,1)+'%'}</span></div>
+    <div class="eq-m"><div><div class="eq-v">${cnt(out,0,fmt(out))}<small>t</small></div><div class="eq-hr">${fh(h)} h run${P.mode==='day'?'':' in period'}</div></div>${ring(av)}</div>
     <div class="eq-s"><span class="eq-sl">RATE</span><span class="eq-sv">${rate==null?'–':fmt(rate,1)+' t/h'}</span></div>
     <div class="eq-s"><span class="eq-sl">${e.extra?'HEAT':'LAST RUN'}</span><span class="eq-sv">${e.extra?(x==null?'–':fmt(x)+' '+e.extra[1]):(st==='off'?(lr?dShort(lr):'–'):'running')}</span></div></button>`;
 }
+function ring(p){const v=p==null?0:Math.max(0,Math.min(100,p));const r=17,c=2*Math.PI*r;const col=p==null||p===0?'var(--faint)':p>=99?'var(--green)':p>=90?'var(--amber)':'var(--red)';
+  return `<div class="ring" title="Availability ${p==null?'–':fmt(p,1)+'%'}"><svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="${r}" fill="none" stroke="var(--border)" stroke-width="4"/><circle cx="21" cy="21" r="${r}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(v/100*c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 21 21)"/></svg><span><em>${p==null?'–':Math.round(p)}<i>%</i></em></span></div>`;}
 function card(title,tag,body){return `<div class="card"><div class="ch"><div class="ct">${title}</div><div class="ctag">${tag||''}</div></div>${body}</div>`;}
 function legend(items){return `<div class="lgd">${items.map(([l,c])=>`<span><i style="background:${c}"></i>${esc(l)}</span>`).join('')}</div>`;}
 const sc=i=>T.series[i%T.series.length];
@@ -185,29 +194,56 @@ function vOverview(){
   const avCls=v=>v==null||v===0?'mute':v>=99?'ok':v>=90?'warn':'crit';
   queueChart({el:'ch_clk',type:'bar',series:[{m:'k1',label:'Kiln 1',c:0},{m:'k2',label:'Kiln 2',c:1}]});
   queueChart({el:'ch_cem',type:'bar',stacked:true,series:[{m:'cem_grey',label:'Grey',c:0},{m:'cem_white',label:'White',c:1}]});
-  return `<div class="ks">
+  return `${headline()}<div class="ks">
     ${tile('k1',{cls:'info',spark:true})}
     ${tile('k2',{cls:'bl',spark:true})}
     ${tile('cem',{cls:'c3',sub:`<span class="dc">grey ${fmt(agg('cem_grey',a,b))} · white ${fmt(agg('cem_white',a,b))}</span>`,spark:true})}
     ${tile('disp',{cls:'ok',spark:true})}
-    ${tile('k1_heat',{cls:hp==null?'info':hp>3?'warn':hp<-1?'ok':'info',spark:true})}
+    ${tile('k1_heat',{cls:hp==null?'info':hp>3?'warn':hp<-1?'ok':'info',badge:hp==null?null:hp>3?'warn':'ok',spark:true})}
     ${tile('hfo',{cls:'mute',spark:true})}
   </div>
   <div class="ks compact">
     ${tile('rm1',{cls:'info'})}
     ${tile('rm2',{cls:'bl'})}
-    ${tile('k1_h',{label:'Kiln 1 availability',text:k1a==null?'–':fmt(k1a,1),unit:'%',cls:avCls(k1a),sub:`<span class="dc">${fh(agg('k1_h',a,b))} of ${n*24} h · ${fmt(agg('k1_tph',a,b),1)} t/h</span>`,bar:k1a})}
-    ${tile('k2_h',{label:'Kiln 2 availability',text:k2a==null?'–':fmt(k2a,1),unit:'%',cls:avCls(k2a),sub:`<span class="dc">${fh(agg('k2_h',a,b))} of ${n*24} h</span>`,bar:k2a})}
+    ${tile('k1_h',{label:'Kiln 1 availability',text:k1a==null?'–':fmt(k1a,1),cv:k1a,unit:'%',cls:avCls(k1a),badge:k1a==null?null:k1a>=99?'ok':k1a>=80?'warn':'crit',sub:`<span class="dc">${fh(agg('k1_h',a,b))} of ${n*24} h · ${fmt(agg('k1_tph',a,b),1)} t/h</span>`,bar:k1a})}
+    ${tile('k2_h',{label:'Kiln 2 availability',text:k2a==null?'–':fmt(k2a,1),cv:k2a,unit:'%',cls:avCls(k2a),sub:`<span class="dc">${fh(agg('k2_h',a,b))} of ${n*24} h</span>`,bar:k2a})}
     ${tile('s_opc',{cls:'info',sub:stockSub('s_opc')})}
     ${tile('s_wcl',{cls:'bl',sub:stockSub('s_wcl')})}
   </div>
+  ${insights()}
   ${card('⚙️ Plant equipment',`${periodName()} · click a card for details`,`<div class="fleet">${EQUIP.map(equipCard).join('')}</div>`)}
   <div class="g2">
-    ${card('📈 Clinker production',legend([['Kiln 1 grey',sc(0)],['Kiln 2 white',sc(1)]]),chartBox('ch_clk','sm'))}
-    ${card('🏭 Cement production',legend([['Grey',sc(0)],['White',sc(1)]]),chartBox('ch_cem','sm'))}
+    ${card('📈 Clinker production',legend([['Kiln 1 grey',sc(0)],['Kiln 2 white',sc(1)]]),chartBox('ch_clk','xs'))}
+    ${card('🏭 Cement production',legend([['Grey',sc(0)],['White',sc(1)]]),chartBox('ch_cem','xs'))}
   </div>`;
 }
 
+function headline(){
+  const[a,b]=range();const n=repIn(a,b).length;const one=P.mode==='day';
+  const k1=agg('k1',a,b),k1h=agg('k1_h',a,b),k2=agg('k2',a,b),k2h=agg('k2_h',a,b),cem=agg('cem',a,b),disp=agg('disp',a,b);
+  const k1a=avail('k1_h',a,b);
+  const p1=k1h>0?`Kiln 1 made <b>${fmt(k1)} t</b> ${one?`in ${fh(k1h)} h at ${fmt(agg('k1_tph',a,b),1)} t/h`:`at ${fmt(k1a,1)}% availability`}`:'Kiln 1 <b class="dn">did not run</b>';
+  const lr=lastRun('k2_h',a);
+  const p2=k2h>0?`kiln 2 <b>${fmt(k2)} t</b> white clinker`:`kiln 2 <b>off</b>${lr?` (last ran ${dShort(lr)})`:''}`;
+  const chips=alerts().map(x=>`<div class="chip ${x.lv}"><i></i><span>${x.t}</span></div>`).join('');
+  return `<div class="brief"><div class="brief-t">${p1}, ${p2}. <span>${cem>0?`<b>${fmt(cem)} t</b> cement ground`:'No cement ground'}, <b>${fmt(disp||0)} t</b> clinker dispatched${one?'':` over ${n} days`}.</span></div><div class="alerts in">${chips}</div></div>`;
+}
+function insights(){
+  const[wa,wb]=P.mode==='day'||P.mode==='week'?chartWindow():range();const ds=repIn(wa,wb);if(ds.length<2)return '';
+  const best=(id,lowest)=>{let bd=null,bv=null;ds.forEach(d=>{const v=day(id,d);if(v==null||v<=0)return;if(bv==null||(lowest?v<bv:v>bv)){bv=v;bd=d;}});return[bd,bv];};
+  const[k1d,k1v]=best('k1'),[hd,hv]=best('k1_heat',true),[dd,dv]=best('disp'),[cd,cv]=best('cem');
+  let streak=0;for(let i=ds.length-1;i>=0;i--){if((day('k1_h',ds[i])||0)>=23.5)streak++;else break;}
+  const stops=ds.filter(d=>{const h=day('k1_h',d);return h!=null&&h<23.5;}).length;
+  const span=P.mode==='day'||P.mode==='week'?'last 30 days':periodName();
+  const box=(l,v,u,d,cls)=>`<div class="ins ${cls||''}" ${d?`data-day="${d}" role="button" tabindex="0"`:''}><div class="il">${l}</div><div class="iv">${v}<small>${u}</small></div><div class="id">${d?dLong(d):span}</div></div>`;
+  return `<div class="insight">
+    ${box('Best kiln 1 day',fmt(k1v),' t',k1d,'hi')}
+    ${box('Lowest kiln 1 heat',fmt(hv),' kcal/kg',hd)}
+    ${box('Top dispatch day',fmt(dv),' t',dd)}
+    ${box('Top cement day',fmt(cv),' t',cd)}
+    <div class="ins streak"><div class="il">Kiln 1 full-day run streak</div><div class="iv">${streak}<small> days</small></div><div class="id">${stops?`${stops} day${stops>1?'s':''} with a stop in ${span}`:`no stops in ${span}`}</div></div>
+  </div>`;
+}
 function kilnPanel(k){
   const[a,b]=range();const n=repIn(a,b).length;
   const K=k===1?{c:'k1',h:'k1_h',r:'k1_tph',heat:'k1_heat',rm:'k1_rm',fac:'k1_fac'}:{c:'k2_all',h:'k2_h',r:'k2_tph',heat:'k2_heat',rm:'k2_rm',fac:'k2_fac'};
@@ -221,13 +257,13 @@ function kilnPanel(k){
   return card(`🔥 Kiln ${k} · ${k===1?'grey clinker':'white clinker'}`,periodName(),
    `<div class="ks k4 compact" style="margin-bottom:10px">
       ${tile(K.c,{label:'Clinker',cls:k===1?'info':'bl'})}
-      ${tile(K.h,{label:'Availability',text:av==null?'–':fmt(av,1),unit:'%',cls:av==null||av===0?'mute':av>=99?'ok':av>=90?'warn':'crit',sub:`<span class="dc">${fh(agg(K.h,a,b))} h run</span>`,bar:av})}
+      ${tile(K.h,{label:'Availability',text:av==null?'–':fmt(av,1),cv:av,unit:'%',badge:av==null||av===0?null:av>=99?'ok':av>=80?'warn':'crit',cls:av==null||av===0?'mute':av>=99?'ok':av>=90?'warn':'crit',sub:`<span class="dc">${fh(agg(K.h,a,b))} h run</span>`,bar:av})}
       ${tile(K.r,{label:'Output rate',cls:'c3'})}
       ${tile(K.heat,{label:'Heat consumption',cls:'mute'})}
     </div>
     <div class="g2" style="gap:10px">
       <div class="tw"><table><thead><tr><th>Product</th><th>Tonnes</th><th>Share</th></tr></thead><tbody>${rows}
-        <tr class="tot"><td>Raw meal fed</td><td>${fmt(agg(K.rm,a,b))} t</td><td>factor ${fmt(agg(K.fac,a,b),3)}</td></tr></tbody></table></div>
+        <tr class="tot"><td>Raw meal fed</td><td>${fmt(agg(K.rm,a,b))} t</td><td title="raw meal / clinker factor">×${fmt(agg(K.fac,a,b),3)}</td></tr></tbody></table></div>
       <div class="tw"><table><thead><tr><th>Fuel</th><th>Period</th><th>Per day</th></tr></thead><tbody>${fuel}</tbody></table></div>
     </div>
     <div style="margin-top:10px">${chartBox('ch_k'+k,'sm')}</div>`);
@@ -368,15 +404,23 @@ function renderBars(){
 function renderView(){
   const V={overview:vOverview,kilns:vKilns,cement:vCement,raw:vRaw,fuel:vFuel,stock:vStock,data:vData}[P.tab]||vOverview;
   const[a,b]=range();
-  $('#alerts').innerHTML=alerts().map(x=>`<div class="chip ${x.lv}"><i></i><span>${x.t}</span></div>`).join('');
+  $('#alerts').innerHTML=P.tab==='overview'?'':alerts().map(x=>`<div class="chip ${x.lv}"><i></i><span>${x.t}</span></div>`).join('');
+  $('#alerts').classList.toggle('hidden',P.tab==='overview');
   if(!repIn(a,b).length){$('#view').innerHTML=`<div class="state">No report for ${esc(periodName())}.<br>Use the arrows or pick another date.</div>`;chartQ.length=0;drawCharts();return;}
-  $('#view').innerHTML=V();drawCharts();wire($('#view'));
+  $('#view').innerHTML=V();drawCharts();wire($('#view'));countUp($('#view'));
   const fx=$('#fxSel');if(fx)fx.onchange=e=>{P.fx=e.target.value;renderView();};
   const csv=$('#csvBtn');if(csv)csv.onclick=downloadCsv;
 }
+function countUp(root){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const els=[...root.querySelectorAll('.cnt')];const t0=performance.now(),dur=650;
+  const tick=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
+    els.forEach(el=>{const v=+el.dataset.v,dp=+el.dataset.dp;el.textContent=fmt(v*e,dp);});if(k<1)requestAnimationFrame(tick);};
+  requestAnimationFrame(tick);
+}
 function wire(root){
   root.querySelectorAll('[data-drill]').forEach(el=>el.onclick=e=>{e.stopPropagation();openDrill(el.dataset.drill);});
-  root.querySelectorAll('[data-day]').forEach(el=>el.onclick=()=>{P.end=el.dataset.day;P.mode='day';closeDrill();go();});
+  root.querySelectorAll('[data-day]').forEach(el=>{el.onclick=()=>{P.end=el.dataset.day;P.mode='day';closeDrill();go();};el.onkeydown=e=>{if(e.key==='Enter')el.onclick();};});
 }
 function downloadCsv(){const[a,b]=chartWindow();const ds=repIn(a,b);
   const lines=[['date',...TABLE_COLS.map(m=>`"${def(m).label} (${def(m).unit})"`)].join(',')].concat(ds.map(d=>[d,...TABLE_COLS.map(m=>{const v=day(m,d);return v==null?'':+v.toFixed(3);})].join(',')));
