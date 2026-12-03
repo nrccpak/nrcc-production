@@ -185,6 +185,7 @@ function alerts(){
   const mm=days.filter(d=>{const t=G(d,'kiln1_hfo_t'),k=G(d,'kiln1_hfo_kiln_t'),p=G(d,'kiln1_hfo_pc_t');return t!=null&&k!=null&&p!=null&&Math.abs(t-k-p)>=.5;});
   if(mm.length)out.push({lv:'info',t:`<b>HFO figures disagree</b> · kiln 1 total ≠ burner + precalciner on ${mm.length===1?dShort(mm[0]):mm.length+' days'}`});
   if(!out.some(x=>x.lv==='crit'||x.lv==='warn'))out.unshift({lv:'good',t:'<b>Kiln 1 ran full time</b> · no rejected clinker'});
+  if(D.min&&a<D.min)out.unshift({lv:'info',t:`<b>Data on file starts ${dShort(D.min)} ${D.min.slice(0,4)}</b> · figures cover ${n} day${n===1?'':'s'} of this period`});
   return out;
 }
 
@@ -197,7 +198,7 @@ function vOverview(){
   queueChart({el:'ch_cem',type:'bar',stacked:true,series:[{m:'cem_grey',label:'Grey',c:0},{m:'cem_white',label:'White',c:1}]});
   return `${headline()}<div class="ks">
     ${tile('k1',{cls:'info',spark:true})}
-    ${tile('k2',{cls:'bl',spark:true})}
+    ${tile('k2',{label:'White clinker · kiln 2',cls:'bl',spark:true,sub:joinSub((agg('k2_rej',a,b)||0)>0?`<span class="dc">+ ${fmt(agg('k2_rej',a,b))} t rejected</span>`:'',cmpTxt('k2'))})}
     ${tile('cem',{cls:'c3',sub:`<span class="dc">grey ${fmt(agg('cem_grey',a,b))} · white ${fmt(agg('cem_white',a,b))}</span>`,spark:true})}
     ${tile('disp',{cls:'ok',spark:true})}
     ${tile('k1_heat',{cls:hp==null?'info':hp>3?'warn':hp<-1?'ok':'info',badge:hp==null?null:hp>3?'warn':'ok',spark:true})}
@@ -225,7 +226,7 @@ function headline(){
   const k1a=avail('k1_h',a,b);
   const p1=k1h>0?`Kiln 1 made <b>${fmt(k1)} t</b> ${one?`in ${fh(k1h)} h at ${fmt(agg('k1_tph',a,b),1)} t/h`:`at ${fmt(k1a,1)}% availability`}`:'Kiln 1 <b class="dn">did not run</b>';
   const lr=lastRun('k2_h',a);
-  const p2=k2h>0?`kiln 2 <b>${fmt(k2)} t</b> white clinker`:`kiln 2 <b>off</b>${lr?` (last ran ${dShort(lr)})`:''}`;
+  const rj=agg('k2_rej',a,b)||0;const p2=k2h>0?`kiln 2 <b>${fmt(k2)} t</b> good white clinker${rj>0?` + <b>${fmt(rj)} t</b> rejected`:''}`:`kiln 2 <b>off</b>${lr?` (last ran ${dShort(lr)})`:''}`;
   const chips=alerts().map(x=>`<div class="chip ${x.lv}"><i></i><span>${x.t}</span></div>`).join('');
   return `<div class="brief"><div class="brief-t">${p1}, ${p2}. <span>${cem>0?`<b>${fmt(cem)} t</b> cement ground`:'No cement ground'}, <b>${fmt(disp||0)} t</b> clinker dispatched${one?'':` over ${n} days`}.</span></div><div class="alerts in">${chips}</div></div>`;
 }
@@ -257,15 +258,15 @@ function kilnPanel(k){
     .map(([l,m,u])=>{const v=agg(m,a,b);return `<tr class="click" data-drill="${m}"><td>${l}</td><td><b>${fv(m,v)}</b> ${u}</td><td>${n&&v!=null?fmt(v/n,1)+' '+u+'/day':'–'}</td></tr>`;}).join('');
   return card(`🔥 Kiln ${k} · ${k===1?'grey clinker':'white clinker'}`,periodName(),
    `<div class="ks k4 compact" style="margin-bottom:10px">
-      ${tile(K.c,{label:'Clinker',cls:k===1?'info':'bl'})}
+      ${tile(K.c,{label:k===1?'Clinker':'Clinker incl. rejected',cls:k===1?'info':'bl'})}
       ${tile(K.h,{label:'Availability',text:av==null?'–':fmt(av,1),cv:av,unit:'%',badge:av==null||av===0?null:av>=99?'ok':av>=80?'warn':'crit',cls:av==null||av===0?'mute':av>=99?'ok':av>=90?'warn':'crit',sub:`<span class="dc">${fh(agg(K.h,a,b))} h run</span>`,bar:av})}
       ${tile(K.r,{label:'Output rate',cls:'c3'})}
       ${tile(K.heat,{label:'Heat consumption',cls:'mute'})}
     </div>
     <div class="g2" style="gap:10px">
-      <div class="tw"><table><thead><tr><th>Product</th><th>Tonnes</th><th>Share</th></tr></thead><tbody>${rows}
+      <div class="tw kp"><table><thead><tr><th>Product</th><th>Tonnes</th><th>Share</th></tr></thead><tbody>${rows}
         <tr class="tot"><td>Raw meal fed</td><td>${fmt(agg(K.rm,a,b))} t</td><td title="raw meal / clinker factor">×${fmt(agg(K.fac,a,b),3)}</td></tr></tbody></table></div>
-      <div class="tw"><table><thead><tr><th>Fuel</th><th>Period</th><th>Per day</th></tr></thead><tbody>${fuel}</tbody></table></div>
+      <div class="tw kp"><table><thead><tr><th>Fuel</th><th>Period</th><th>Per day</th></tr></thead><tbody>${fuel}</tbody></table></div>
     </div>
     <div style="margin-top:10px">${chartBox('ch_k'+k,'sm')}</div>`);
 }
@@ -338,7 +339,7 @@ function vFuel(){
     </div>
     <div class="g3">
       ${card('Kiln 1 HFO split',periodName(),`<div class="seg"><i style="flex:${hk||0.0001};background:${sc(0)}"></i><i style="flex:${hp||0.0001};background:${sc(2)}"></i></div>${legend([[`Burner ${fmt(hk)} t`,sc(0)],[`Precalciner ${fmt(hp)} t`,sc(2)]])}
-        <div class="note">${Math.abs(h1-hk-hp)>=.5?`The daily HFO total (${fmt(h1)} t) is ${fmt(Math.abs(h1-hk-hp))} t ${h1>hk+hp?'higher':'lower'} than burner + precalciner. Heat consumption uses the daily total, as the report does.`:'Daily total matches burner + precalciner.'}</div>`)}
+        <div class="note">${Math.abs(h1-hk-hp)>=.5?`The daily HFO total (${fmt(h1)} t) is ${fmt(Math.abs(h1-hk-hp))} t ${h1>hk+hp?'higher':'lower'} than burner + precalciner. Heat consumption here uses the daily total, the same HFO figure the report uses for MTD and YTD. The report's SPEC. CONS. column uses burner + precalciner: ${fmt((hk+hp)*(agg('cv_hfo_kcal_kg',a,b)||9650)/(agg('k1',a,b)||NaN))} kcal/kg for this period.`:'Daily total matches burner + precalciner.'}</div>`)}
       ${card('Other fuels',periodName(),`<div class="bal" style="margin-top:0"><div><span>Carbon black</span><b>${fmt(agg('cb',a,b))} t</b></div><div><span>RDF</span><b>${fmt(agg('rdf',a,b))} t</b></div><div><span>HFO CV</span><b>${fmt(agg('cv_hfo_kcal_kg',a,b))}</b></div></div>`)}
       ${card('Year to date',`as per report, ${dShort(b)}`,`<div class="bal" style="grid-template-columns:1fr 1fr;margin-top:0"><div><span>HFO</span><b>${fmt(agg('y_hfo',a,b))} t</b></div><div><span>Diesel</span><b>${fmt(agg('y_dsl',a,b))} L</b></div></div>`)}
     </div>`;

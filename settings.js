@@ -17,7 +17,8 @@ const METRICS = {
   rm1_tph:{label:'Raw mill 1 rate',unit:'t/h',type:'ratio',num:'rm1',den:'rm1_h',scale:1,dp:1},
   rm2:{label:'White raw meal · line 2',unit:'t',type:'sum',f:['rm2_rawmeal_white_t']},
   rm2_h:{label:'Raw mill 2 hours',unit:'h',type:'sum',f:['rm2_run_white_h','rm2_run_grey_h']},
-  rm2_tph:{label:'Raw mill 2 rate',unit:'t/h',type:'ratio',num:'rm2',den:'rm2_h',scale:1,dp:1},
+  rm2_hw:{label:'Raw mill 2 hours on white raw meal',unit:'h',type:'sum',f:['rm2_run_white_h']},
+  rm2_tph:{label:'Raw mill 2 rate',unit:'t/h',type:'ratio',num:'rm2',den:'rm2_hw',scale:1,dp:1},   // white raw meal / white hours
   k1:{label:'Grey clinker · kiln 1',unit:'t',type:'sum',f:['kiln1_clinker_opc_t','kiln1_clinker_src_t','kiln1_clinker_csa_t','kiln1_clinker_owc_t']},
   k1_h:{label:'Kiln 1 hours',unit:'h',type:'sum',f:['kiln1_run_opc_h','kiln1_run_src_h','kiln1_run_owc_h']},
   k1_tph:{label:'Kiln 1 rate',unit:'t/h',type:'ratio',num:'k1',den:'k1_h',scale:1,dp:1},
@@ -25,11 +26,12 @@ const METRICS = {
   k1_heat:{label:'Kiln 1 heat consumption',unit:'kcal/kg',type:'ratio',num:'k1_q',den:'k1',scale:1000,dp:0,lower:true},
   k1_rm:{label:'Kiln 1 raw meal feed',unit:'t',type:'sum',f:['kiln1_rawmeal_cons_opc_t','kiln1_rawmeal_cons_src_t','kiln1_rawmeal_cons_csa_t','kiln1_rawmeal_cons_owc_t']},
   k1_fac:{label:'Kiln 1 raw meal factor',unit:'',type:'ratio',num:'k1_rm',den:'k1',scale:1,dp:3},
-  k2:{label:'White clinker · kiln 2',unit:'t',type:'sum',f:['kiln2_clinker_wcem1_t','kiln2_clinker_wcem2_t']},
+  k2:{label:'Good white clinker · kiln 2',unit:'t',type:'sum',f:['kiln2_clinker_wcem1_t','kiln2_clinker_wcem2_t']},
   k2_all:{label:'Kiln 2 output incl. rejected',unit:'t',type:'sum',f:['kiln2_clinker_wcem1_t','kiln2_clinker_wcem2_t','kiln2_clinker_rejected_t']},
   k2_rej:{label:'Rejected white clinker',unit:'t',type:'sum',f:['kiln2_clinker_rejected_t'],lower:true},
   k2_h:{label:'Kiln 2 hours',unit:'h',type:'sum',f:['kiln2_run_white_h','kiln2_run_qlime_h']},
-  k2_tph:{label:'Kiln 2 rate',unit:'t/h',type:'ratio',num:'k2_all',den:'k2_h',scale:1,dp:1},
+  k2_hw:{label:'Kiln 2 hours on white clinker',unit:'h',type:'sum',f:['kiln2_run_white_h']},
+  k2_tph:{label:'Kiln 2 rate',unit:'t/h',type:'ratio',num:'k2_all',den:'k2_hw',scale:1,dp:1},   // as the report: white clinker incl. rejected / white hours
   k2_q:{label:'Kiln 2 heat input',unit:'Gcal',type:'expr',fn:g=>{const h=g('kiln2_hfo_t');return h==null?null:h*9650/1000;}},
   k2_heat:{label:'Kiln 2 heat consumption',unit:'kcal/kg',type:'ratio',num:'k2_q',den:'k2_all',scale:1000,dp:0,lower:true},
   k2_rm:{label:'Kiln 2 raw meal feed',unit:'t',type:'sum',f:['kiln2_rawmeal_cons_t']},
@@ -113,7 +115,7 @@ const DRILL = {
   rm1:['m_ls','m_clay','m_baux','m_fe','m_fe40','m_ore','m_caf','m_pz'], rm2:['w_ls','w_sand','w_flu','w_pyr','w_fel'],
   cm1_out:['cm1_cement_opc_t','cm1_cement_src_t','cm1_cement_wcem1_t','cm1_cement_wcem2_t','cm1_cement_wcem2_325n_t','cm1_cement_owc_t','cm1_cement_fine_t'],
   cm2_out:['cm2_cement_opc_t','cm2_cement_src_t','cm2_cement_wcem1_t','cm2_cement_owc_t','cm2_cement_fine_t','cm2_cement_pozz_t'],
-  s_wcl:['s_w1','s_w2'], k1_heat:['hfo1','k1'], k2_heat:['hfo2','k2_all'], k1_tph:['k1','k1_h'], k2_tph:['k2_all','k2_h'],
+  s_wcl:['s_w1','s_w2'], k1_heat:['hfo1','k1'], k2_heat:['hfo2','k2_all'], k1_tph:['k1','k1_h'], k2_tph:['k2_all','k2_hw'], rm2_tph:['rm2','rm2_hw'],
   dsl:['dsl1','dsl2'], k1:['kiln1_clinker_opc_t','kiln1_clinker_src_t','kiln1_clinker_csa_t','kiln1_clinker_owc_t','k1_h','k1_rm'],
   k2:['kiln2_clinker_wcem1_t','kiln2_clinker_wcem2_t','k2_rej','k2_h','k2_rm'],
 };
