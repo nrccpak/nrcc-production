@@ -65,7 +65,7 @@ header{background:var(--header);position:sticky;top:0;z-index:200;border-bottom:
 .stepb:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}.stepb:disabled{opacity:.3;cursor:default}
 .plbl{font-family:'Sora',sans-serif;font-weight:700;font-size:15px;margin-left:auto}
 .pbar{position:relative}
-.pt .caret{font-size:9px;margin-left:6px;opacity:.7}
+.pt .caret{display:inline-block;width:6px;height:6px;margin-left:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.7}
 .pop{position:absolute;z-index:40;left:12px;top:calc(100% + 6px);width:min(340px,calc(100% - 24px));background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
 .pop.hidden{display:none}
 .pp-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-family:'Sora',sans-serif;font-size:14px}
@@ -288,7 +288,7 @@ header{background:color-mix(in srgb,var(--header) 86%,transparent);backdrop-filt
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-label="Details"><button class="dr-x" id="drX" aria-label="Close">×</button><div id="drBody"></div></aside>
 
-<script src="settings.js?v=202612031200"></script>
-<script src="app.js?v=202612031200"></script>
+<script src="settings.js?v=202612031300"></script>
+<script src="app.js?v=202612031300"></script>
 </body>
 </html>

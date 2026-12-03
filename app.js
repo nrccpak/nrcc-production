@@ -450,7 +450,7 @@ function renderPop(){
 
 /* ---------------- render + navigation ---------------- */
 function renderBars(){
-  $('#ptogs').innerHTML=[['day','Daily'],['week','Weekly'],['month','Monthly'],['year','Yearly'],['custom','Custom']].map(([k,l])=>`<button class="pt ${P.mode===k?'on':''}" data-m="${k}" aria-haspopup="true" aria-expanded="${POP.open&&P.mode===k}">${l}<span class="caret">▾</span></button>`).join('');
+  $('#ptogs').innerHTML=[['day','Daily'],['week','Weekly'],['month','Monthly'],['year','Yearly'],['custom','Custom']].map(([k,l])=>`<button class="pt ${P.mode===k?'on':''}" data-m="${k}" aria-haspopup="true" aria-expanded="${POP.open&&P.mode===k}">${l}<span class="caret"></span></button>`).join('');
   $('#ptogs').querySelectorAll('.pt').forEach(b=>b.onclick=e=>{e.stopPropagation();const m=b.dataset.m;
     if(P.mode===m&&POP.open){closePop();renderBars();return;}
     const was=P.mode;P.mode=m;if(m==='custom'&&!P.from)P.from=addDays(P.end,-13);
@@ -545,7 +545,7 @@ async function start(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(POP.open){closePop();renderBars();}closeDrill();$('#themeDrawer').classList.remove('open');}
     if(D.ready&&!DR.open&&!/INPUT|SELECT/.test(document.activeElement.tagName)){if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);}});
   $('#prevP').onclick=()=>step(-1);$('#nextP').onclick=()=>step(1);
-  document.addEventListener('click',e=>{if(POP.open&&!e.target.closest('#pop')&&!e.target.closest('#ptogs')){closePop();renderBars();}});
+  document.addEventListener('click',e=>{if(POP.open&&e.target.isConnected&&!e.target.closest('#pop')&&!e.target.closest('#ptogs')){closePop();renderBars();}});
   let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(D.ready)renderView();},250);});
   if(window.__PROD_DEMO__){showApp();$('#signOut').classList.add('hidden');return boot();}
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
