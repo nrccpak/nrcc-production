@@ -3,7 +3,7 @@
    Settings live in settings.js
    ===================================================================== */
 const $=s=>document.querySelector(s);
-const D={ready:false,byDate:{},rep:new Set(),fields:{},fieldList:[],min:null,max:null,lo:null,hi:null,imp:null};
+const D={all:new Set(),ready:false,byDate:{},rep:new Set(),fields:{},fieldList:[],min:null,max:null,lo:null,hi:null,imp:null};
 const P={mode:'day',end:null,from:null,tab:'overview',fx:null};
 let T=THEMES[DEFAULT_THEME],themeKey=DEFAULT_THEME;
 
@@ -56,13 +56,15 @@ function lastRun(id,before){for(let d=addDays(before,-1);d>=D.min;d=addDays(d,-1
 function avail(hid,a,b){const n=repIn(a,b).length;const h=agg(hid,a,b);return n&&h!=null?Math.min(100,h/(n*24)*100):null;}
 
 /* ---------------- periods ---------------- */
+function weekStart(d){return addDays(d,-new Date(d+'T12:00:00Z').getUTCDay());}
 function range(){const e=P.end;switch(P.mode){
-  case 'day':return[e,e];case 'week':return[addDays(e,-6),e];
+  case 'day':return[e,e];case 'week':return[weekStart(e),e];
   case 'month':return[e.slice(0,8)+'01',e];case 'year':return[e.slice(0,5)+'01-01',e];
   default:return[P.from&&P.from<=e?P.from:e,e];}}
 function prevRange(){const[a,b]=range();
   if(P.mode==='month'){const pe=addDays(a,-1);const pm=pe.slice(0,8)+'01';const want=pm.slice(0,8)+b.slice(8,10);return[pm,want<pe?want:pe];}
   if(P.mode==='year'){const y=+a.slice(0,4)-1;return[`${y}-01-01`,`${y}${b.slice(4)}`];}
+  if(P.mode==='week'){return[addDays(a,-7),addDays(b,-7)];}
   const n=daysBetween(a,b)+1;return[addDays(a,-n),addDays(a,-1)];}
 /* Charts show exactly the selected period; a single day gets up to 30 days of context. Never before the first day on file. */
 function chartWindow(){const[a,b]=range();let s=P.mode==='day'?addDays(b,-29):a;if(D.min&&s<D.min)s=D.min;if(s>b)s=b;return[s,b];}
@@ -71,10 +73,10 @@ const MONL=['January','February','March','April','May','June','July','August','S
 function dShort(d){return `${+d.slice(8,10)} ${MON[+d.slice(5,7)-1]}`;}
 function dLong(d){return new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});}
 function periodName(){const[a,b]=range();switch(P.mode){
-  case 'day':return dLong(b);case 'week':return `${dShort(a)} – ${dShort(b)} ${b.slice(0,4)}`;
+  case 'day':return dLong(b);case 'week':return `Week ${dShort(a)} – ${dShort(b)} ${b.slice(0,4)}`;
   case 'month':return `${MONL[+b.slice(5,7)-1]} ${b.slice(0,4)}`+(b<monthEnd(b)?` to ${dShort(b)}`:'');
   case 'year':return `${b.slice(0,4)} to ${dShort(b)}`;default:return `${dShort(a)} – ${dShort(b)} ${b.slice(0,4)}`;}}
-function prevName(){return{day:'previous day',week:'previous 7 days',month:'same days last month',year:'same period last year',custom:'previous period'}[P.mode];}
+function prevName(){return{day:'previous day',week:'same days last week',month:'same days last month',year:'same period last year',custom:'previous period'}[P.mode];}
 
 /* ---------------- formatting ---------------- */
 function fmt(v,dp=0){if(v==null||!isFinite(v))return '–';return v.toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});}
@@ -403,14 +405,59 @@ function openDrill(id){
 }
 function closeDrill(){if(!DR.open)return;DR.open=false;$('#drawer').classList.remove('on');$('#scrim').classList.remove('on');}
 
+
+/* ---------------- period picker (popover under the mode buttons) ---------------- */
+const POP={open:false,cal:null};
+function closePop(){POP.open=false;}
+function setPeriod(mode,end,from){P.mode=mode;P.end=end>D.max?D.max:(end<D.min?D.min:end);if(from!==undefined)P.from=from;closePop();go();}
+function listAll(){return[...D.all].sort();}
+function renderPop(){
+  const el=$('#pop');if(!POP.open||!D.ready){el.classList.add('hidden');el.innerHTML='';return;}
+  el.classList.remove('hidden');const all=listAll(),m=P.mode;let h='';
+  if(m==='day'){
+    const[y,mo]=POP.cal.split('-').map(Number);const first=`${POP.cal}-01`,dow=new Date(first+'T12:00:00Z').getUTCDay(),last=monthEnd(first);
+    const minM=D.min.slice(0,7),maxM=D.max.slice(0,7);
+    h+=`<div class="pp-h"><button class="stepb" data-cm="-1" ${POP.cal<=minM?'disabled':''}>‹</button><b>${MONL[mo-1]} ${y}</b><button class="stepb" data-cm="1" ${POP.cal>=maxM?'disabled':''}>›</button></div><div class="cal">`;
+    h+=['S','M','T','W','T','F','S'].map(x=>`<i class="cw">${x}</i>`).join('')+'<i></i>'.repeat(dow);
+    for(let d=1;d<=+last.slice(8);d++){const ds=`${POP.cal}-${String(d).padStart(2,'0')}`;
+      h+=D.all.has(ds)?`<button class="cd ${ds===P.end&&P.mode==='day'?'on':''}" data-d="${ds}">${d}</button>`:`<span class="cd off">${d}</span>`;}
+    h+=`</div><div class="pp-f"><span class="dotk"></span> report available · grey = no report</div>`;
+  }else if(m==='week'){
+    const wk={};all.forEach(d=>{const s=weekStart(d);(wk[s]=wk[s]||[]).push(d);});
+    const keys=Object.keys(wk).sort().reverse();const[ca]=range();
+    h+=`<div class="pp-t">Choose a week (Sun – Sat)</div><div class="pl">`+keys.map(s=>{const e=addDays(s,6),n=wk[s].length;const part=e>D.max;
+      return `<button class="pi ${s===ca?'on':''}" data-e="${e}">${dShort(s)} – ${dShort(e)} ${e.slice(0,4)}<small>${n} day${n>1?'s':''}${part?' · in progress':''}</small></button>`;}).join('')+`</div>`;
+  }else if(m==='month'){
+    const mm={};all.forEach(d=>{(mm[d.slice(0,7)]=mm[d.slice(0,7)]||[]).push(d);});const cur=range()[1].slice(0,7);
+    h+=`<div class="pp-t">Choose a month</div><div class="pl">`+Object.keys(mm).sort().reverse().map(k=>{const n=mm[k].length,e=monthEnd(k+'-01');
+      return `<button class="pi ${k===cur?'on':''}" data-e="${e}">${MONL[+k.slice(5)-1]} ${k.slice(0,4)}<small>${n} day${n>1?'s':''}${e>D.max?' · in progress':''}</small></button>`;}).join('')+`</div>`;
+  }else if(m==='year'){
+    const yy={};all.forEach(d=>{(yy[d.slice(0,4)]=yy[d.slice(0,4)]||[]).push(d);});const cur=range()[1].slice(0,4);
+    h+=`<div class="pp-t">Choose a year</div><div class="pl">`+Object.keys(yy).sort().reverse().map(k=>{const n=yy[k].length;
+      return `<button class="pi ${k===cur?'on':''}" data-e="${k}-12-31">${k}<small>${n} day${n>1?'s':''}${k+'-12-31'>D.max?' · in progress':''}</small></button>`;}).join('')+`</div>`;
+  }else{
+    const[a,b]=range();
+    h+=`<div class="pp-t">Quick ranges</div><div class="chips">`+[['Last 7 days',7],['Last 14 days',14],['Last 30 days',30],['Last 90 days',90]].map(([l,n])=>`<button class="chip" data-n="${n}">${l}</button>`).join('')+`<button class="chip" data-n="all">All data</button></div>
+    <div class="pp-t">Or pick dates</div><div class="rng"><label>From<input type="date" id="cf" min="${D.min}" max="${D.max}" value="${a}"></label><label>To<input type="date" id="ct" min="${D.min}" max="${D.max}" value="${b}"></label></div><button class="apply" id="capply">Apply</button>`;
+  }
+  el.innerHTML=h;
+  el.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{const[y,mo]=POP.cal.split('-').map(Number);const d=new Date(Date.UTC(y,mo-1+ +b.dataset.cm,1));POP.cal=d.toISOString().slice(0,7);renderPop();});
+  el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>setPeriod('day',b.dataset.d));
+  el.querySelectorAll('.pi').forEach(b=>b.onclick=()=>setPeriod(m,b.dataset.e));
+  el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const n=b.dataset.n;setPeriod('custom',D.max,n==='all'?D.min:(addDays(D.max,1-+n)<D.min?D.min:addDays(D.max,1-+n)));});
+  const ap=$('#capply');if(ap)ap.onclick=()=>{let f=$('#cf').value,t=$('#ct').value;if(!f||!t)return;if(f>t)[f,t]=[t,f];setPeriod('custom',t,f<D.min?D.min:f);};
+}
+
 /* ---------------- render + navigation ---------------- */
 function renderBars(){
-  $('#ptogs').innerHTML=[['day','Daily'],['week','Weekly'],['month','Monthly'],['year','Yearly'],['custom','Custom']].map(([k,l])=>`<button class="pt ${P.mode===k?'on':''}" data-m="${k}">${l}</button>`).join('');
-  $('#ptogs').querySelectorAll('.pt').forEach(b=>b.onclick=()=>{P.mode=b.dataset.m;if(P.mode==='custom'&&!P.from)P.from=addDays(P.end,-13);go();});
+  $('#ptogs').innerHTML=[['day','Daily'],['week','Weekly'],['month','Monthly'],['year','Yearly'],['custom','Custom']].map(([k,l])=>`<button class="pt ${P.mode===k?'on':''}" data-m="${k}" aria-haspopup="true" aria-expanded="${POP.open&&P.mode===k}">${l}<span class="caret">▾</span></button>`).join('');
+  $('#ptogs').querySelectorAll('.pt').forEach(b=>b.onclick=e=>{e.stopPropagation();const m=b.dataset.m;
+    if(P.mode===m&&POP.open){closePop();renderBars();return;}
+    const was=P.mode;P.mode=m;if(m==='custom'&&!P.from)P.from=addDays(P.end,-13);
+    POP.cal=P.end.slice(0,7);POP.open=true;if(was!==m)go();else renderBars();});
+  renderPop();
   $('#tbar').innerHTML=TABS.map(t=>`<button class="tlnk ${P.tab===t.id?'on':''}" role="tab" aria-selected="${P.tab===t.id}" data-t="${t.id}">${t.label}</button>`).join('');
   $('#tbar').querySelectorAll('.tlnk').forEach(b=>b.onclick=()=>{P.tab=b.dataset.t;sset('prod_tab',P.tab);closeDrill();renderBars();renderView();});
-  const fp=$('#fromPick'),ep=$('#endPick');fp.classList.toggle('hidden',P.mode!=='custom');
-  ep.min=fp.min=D.min;ep.max=fp.max=D.max;ep.value=P.end;fp.value=range()[0];
   const[a,b]=range();const nr=repIn(a,b).length;
   $('#plbl').innerHTML=`${esc(periodName())}<small>${nr} day${nr===1?'':'s'} reported</small>`;
   $('#prevP').disabled=a<=D.min;$('#nextP').disabled=b>=D.max;
@@ -445,7 +492,7 @@ function downloadCsv(){const[a,b]=chartWindow();const ds=repIn(a,b);
 function step(dir){
   const[a,b]=range();const n=daysBetween(a,b)+1;
   if(P.mode==='day'){const ds=[...D.rep].sort();const i=ds.indexOf(P.end);if(i>=0&&ds[i+dir])P.end=ds[i+dir];else P.end=addDays(P.end,dir);}
-  else if(P.mode==='week')P.end=addDays(P.end,7*dir);
+  else if(P.mode==='week')P.end=dir<0?addDays(a,-1):addDays(a,13);
   else if(P.mode==='month')P.end=dir<0?addDays(a,-1):monthEnd(addDays(monthEnd(b),1));
   else if(P.mode==='year')P.end=dir<0?addDays(a,-1):`${+b.slice(0,4)+1}-12-31`;
   else{P.from=addDays(a,n*dir);P.end=addDays(b,n*dir);}
@@ -482,6 +529,8 @@ async function boot(){
   try{
     if(window.__PROD_DEMO__)merge(window.__PROD_DEMO__);
     else{const{data,error}=await sb.rpc('prod_series',{p_from:null,p_to:null});if(error)throw error;merge(data);}
+    try{if(window.__PROD_DEMO__)D.rep.forEach(d=>D.all.add(d));else{const r=await sb.rpc('prod_dates');if(!r.error)(r.data||[]).forEach(d=>D.all.add(d));}}catch(e){}
+    D.rep.forEach(d=>D.all.add(d));
     if(!D.max){$('#view').innerHTML='<div class="state">No production data in the database yet.</div>';return;}
     D.ready=true;P.end=D.max;P.tab=sget('prod_tab')||'overview';if(!TABS.some(t=>t.id===P.tab))P.tab='overview';
     await go();
@@ -493,11 +542,10 @@ async function start(){
   themeKey=sget('prod_theme')||DEFAULT_THEME;buildSwatches();applyTheme(themeKey);
   $('#themeHandle').onclick=()=>$('#themeDrawer').classList.add('open');$('#tdClose').onclick=()=>$('#themeDrawer').classList.remove('open');
   $('#scrim').onclick=closeDrill;$('#drX').onclick=closeDrill;
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDrill();$('#themeDrawer').classList.remove('open');}
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(POP.open){closePop();renderBars();}closeDrill();$('#themeDrawer').classList.remove('open');}
     if(D.ready&&!DR.open&&!/INPUT|SELECT/.test(document.activeElement.tagName)){if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);}});
   $('#prevP').onclick=()=>step(-1);$('#nextP').onclick=()=>step(1);
-  $('#endPick').onchange=e=>{if(e.target.value){P.end=e.target.value;go();}};
-  $('#fromPick').onchange=e=>{if(e.target.value){P.from=e.target.value;go();}};
+  document.addEventListener('click',e=>{if(POP.open&&!e.target.closest('#pop')&&!e.target.closest('#ptogs')){closePop();renderBars();}});
   let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(D.ready)renderView();},250);});
   if(window.__PROD_DEMO__){showApp();$('#signOut').classList.add('hidden');return boot();}
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});

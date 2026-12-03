@@ -64,6 +64,25 @@ header{background:var(--header);position:sticky;top:0;z-index:200;border-bottom:
 .stepb{width:30px;height:30px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--dim);cursor:pointer;font-size:15px}
 .stepb:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}.stepb:disabled{opacity:.3;cursor:default}
 .plbl{font-family:'Sora',sans-serif;font-weight:700;font-size:15px;margin-left:auto}
+.pbar{position:relative}
+.pt .caret{font-size:9px;margin-left:6px;opacity:.7}
+.pop{position:absolute;z-index:40;left:12px;top:calc(100% + 6px);width:min(340px,calc(100% - 24px));background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.pop.hidden{display:none}
+.pp-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-family:'Sora',sans-serif;font-size:14px}
+.pp-t{font-family:'Spline Sans Mono',monospace;font-size:11px;color:var(--dim);margin:2px 0 8px;letter-spacing:.04em;text-transform:uppercase}
+.pp-f{margin-top:10px;font-size:11px;color:var(--dim);display:flex;align-items:center;gap:6px}.dotk{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cw{font-style:normal;text-align:center;font-size:10px;color:var(--dim);padding:2px 0}
+.cd{height:36px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-family:'Spline Sans Mono',monospace;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.cd:hover:not(.off){border-color:var(--accent);color:var(--accent)}.cd.on{background:var(--accent);color:var(--onacc);border-color:var(--accent);font-weight:700}
+.cd.off{background:transparent;border-color:transparent;color:var(--dim);opacity:.35;cursor:default}
+.pl{display:flex;flex-direction:column;gap:5px;max-height:320px;overflow:auto}
+.pi{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);cursor:pointer;font-family:'Spline Sans Mono',monospace;font-size:12px}
+.pi small{color:var(--dim);font-size:11px;white-space:nowrap}.pi:hover{border-color:var(--accent)}.pi.on{background:var(--accent);color:var(--onacc);border-color:var(--accent);font-weight:600}.pi.on small{color:var(--onacc);opacity:.8}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.chip{padding:7px 11px;border:1px solid var(--border);border-radius:16px;background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px}.chip:hover{border-color:var(--accent);color:var(--accent)}
+.rng{display:flex;gap:8px;margin-bottom:10px}.rng label{flex:1;font-size:11px;color:var(--dim);display:flex;flex-direction:column;gap:4px}
+.rng input{font-family:'Spline Sans Mono',monospace;font-size:12px;padding:8px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--text);width:100%;box-sizing:border-box}
+.apply{width:100%;padding:10px;border:0;border-radius:8px;background:var(--accent);color:var(--onacc);font-weight:700;cursor:pointer}
 .plbl small{font-family:'Spline Sans Mono',monospace;font-weight:400;font-size:11px;color:var(--dim);margin-left:8px}
 
 /* ====== TABS + ALERTS ====== */
@@ -256,9 +275,9 @@ header{background:color-mix(in srgb,var(--header) 86%,transparent);backdrop-filt
     <div class="pbar">
       <div class="ptogs" id="ptogs"></div>
       <div class="dnav"><button class="stepb" id="prevP" aria-label="Previous period">‹</button>
-        <input type="date" id="fromPick" class="hidden" aria-label="From"><input type="date" id="endPick" aria-label="Date">
         <button class="stepb" id="nextP" aria-label="Next period">›</button></div>
       <div class="plbl" id="plbl"></div>
+      <div class="pop hidden" id="pop"></div>
     </div>
     <nav class="tbar" id="tbar" role="tablist"></nav>
     <div class="alerts" id="alerts"></div>
@@ -269,7 +288,7 @@ header{background:color-mix(in srgb,var(--header) 86%,transparent);backdrop-filt
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-label="Details"><button class="dr-x" id="drX" aria-label="Close">×</button><div id="drBody"></div></aside>
 
-<script src="settings.js?v=202612030302"></script>
-<script src="app.js?v=202612030302"></script>
+<script src="settings.js?v=202612031200"></script>
+<script src="app.js?v=202612031200"></script>
 </body>
 </html>
