@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16213d"/><stop offset="1" stop-color="#0b1020"/></linearGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb468"/><stop offset="1" stop-color="#ff7a26"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ff8a3d" stop-opacity=".5"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></radialGradient>
+    <clipPath id="drum"><rect x="92" y="138" width="352" height="148" rx="48"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="96" cy="330" r="160" fill="url(#glow)"/>
+  <g transform="rotate(-14 268 212)">
+    <rect x="92" y="138" width="352" height="148" rx="48" fill="url(#shell)"/>
+    <g clip-path="url(#drum)">
+      <rect x="178" y="130" width="32" height="164" fill="#0b1020" opacity=".5"/>
+      <rect x="330" y="130" width="32" height="164" fill="#0b1020" opacity=".5"/>
+      <rect x="92" y="138" width="352" height="34" fill="#fff" opacity=".2"/>
+    </g>
+  </g>
+  <!-- flame (teardrop pointing left) at the firing end -->
+  <path d="M30 372c34-8 62-30 78-66 10 34 26 52 26 80 0 30-24 50-52 50-32 0-52-24-52-64z" transform="translate(6 -6) rotate(-62 82 372)" fill="#ffc857"/>
+  <path d="M52 372c22-4 40-18 50-40 6 22 16 34 16 52 0 20-16 32-34 32-22 0-34-16-32-44z" transform="translate(4 -4) rotate(-62 82 372)" fill="#ff6b3d"/>
+  <rect x="236" y="388" width="46" height="62" rx="10" fill="#4cc9f0" opacity=".5"/>
+  <rect x="300" y="358" width="46" height="92" rx="10" fill="#4cc9f0" opacity=".78"/>
+  <rect x="364" y="322" width="46" height="128" rx="10" fill="#4cc9f0"/>
+</svg>
