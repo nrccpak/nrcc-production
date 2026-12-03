@@ -188,4 +188,4 @@ const THEMES = {
     v:{bg:'#f0f4f8',surface:'#ffffff',surface2:'#f8fafc',border:'#e2e8f0',text:'#0f172a',dim:'#475569',faint:'#94a3b8',header:'#ffffff',accent:'#0d9488',accent2:'#2563eb',green:'#16a34a',amber:'#d97706',red:'#dc2626',grad1:'#ffffff',grad2:'#f8fafc',onacc:'#ffffff'},
     series:['#0d9488','#2563eb','#d97706','#7c3aed','#db2777'],grid:'#eef2f6',tick:'#94a3b8'},
 };
-const DEFAULT_THEME = 'kiln';
+const DEFAULT_THEME = 'platinum';
